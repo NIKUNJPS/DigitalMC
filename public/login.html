@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="mr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Login | विवाह नोंदणी</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#f3f4f6;
+    font-family:'Noto Sans Devanagari','Nirmala UI','Mangal',Arial,sans-serif;color:#111827;padding:16px}
+  form{background:#fff;border:1px solid #d1d5db;border-radius:8px;padding:24px;width:100%;max-width:360px}
+  h1{font-size:18px;margin:0 0 4px}
+  p.sub{margin:0 0 18px;color:#6b7280;font-size:13px}
+  label{display:block;font-size:13px;color:#374151;margin:12px 0 4px}
+  input{width:100%;padding:9px 10px;border:1px solid #d1d5db;border-radius:5px;font:inherit}
+  input:focus{outline:2px solid #bfdbfe;border-color:#1d4ed8}
+  button{margin-top:18px;width:100%;padding:10px;border:0;border-radius:5px;background:#1d4ed8;color:#fff;font:inherit;font-weight:600;cursor:pointer}
+  button:disabled{opacity:.6;cursor:default}
+  .err{color:#b91c1c;font-size:13px;margin-top:10px;min-height:18px}
+</style>
+</head>
+<body>
+<form id="f" autocomplete="on">
+  <h1>विवाह नोंदणी प्रमाणपत्र</h1>
+  <p class="sub">Marriage Certificate — Login</p>
+  <label for="u">वापरकर्ता नाव / Username</label>
+  <input id="u" name="username" autocomplete="username" required autofocus>
+  <label for="p">पासवर्ड / Password</label>
+  <input id="p" name="password" type="password" autocomplete="current-password" required>
+  <button id="b" type="submit">लॉगिन / Login</button>
+  <div class="err" id="e"></div>
+</form>
+<script>
+document.getElementById('f').addEventListener('submit', async ev => {
+  ev.preventDefault();
+  const b = document.getElementById('b'), e = document.getElementById('e');
+  b.disabled = true; e.textContent = '';
+  try {
+    const r = await fetch('/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: document.getElementById('u').value, password: document.getElementById('p').value }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || 'Login failed');
+    location.href = '/';
+  } catch (err) { e.textContent = err.message; b.disabled = false; }
+});
+</script>
+</body>
+</html>

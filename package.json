@@ -1,0 +1,19 @@
+{
+  "name": "digitalmc",
+  "version": "1.0.0",
+  "description": "Marriage registration certificate generator for Gram Panchayat",
+  "main": "server.js",
+  "private": true,
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --env-file=.env server.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "express": "^4.22.3",
+    "pg": "^8.23.1"
+  }
+}

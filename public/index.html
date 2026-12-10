@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="mr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>विवाह नोंदणी प्रमाणपत्र | Marriage Certificate</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#f3f4f6; --card:#fff; --ink:#111827; --muted:#6b7280; --line:#d1d5db;
+    --primary:#1d4ed8; --primary-d:#1e40af; --ok:#047857; --danger:#b91c1c;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:'Noto Sans Devanagari','Nirmala UI','Mangal',Arial,sans-serif;font-size:14px}
+  header{background:#fff;border-bottom:1px solid var(--line);padding:10px 16px;
+    display:flex;align-items:center;gap:12px;flex-wrap:wrap;position:sticky;top:0;z-index:5}
+  header h1{font-size:17px;margin:0;flex:1;min-width:200px}
+  header h1 small{display:block;font-weight:400;color:var(--muted);font-size:12px}
+  .btn{border:1px solid var(--line);background:#fff;color:var(--ink);padding:8px 14px;border-radius:6px;
+    cursor:pointer;font:inherit;font-weight:600}
+  .btn:hover{background:#f9fafb}
+  .btn.primary{background:var(--primary);border-color:var(--primary);color:#fff}
+  .btn.primary:hover{background:var(--primary-d)}
+  .btn.ok{background:var(--ok);border-color:var(--ok);color:#fff}
+  .btn.danger{color:var(--danger)}
+  .btn.sm{padding:4px 10px;font-size:12px}
+
+  main{display:grid;grid-template-columns:minmax(340px,460px) 1fr;gap:16px;padding:16px;align-items:start}
+  @media (max-width:960px){main{grid-template-columns:1fr}}
+
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:8px}
+  .form{max-height:calc(100vh - 90px);overflow:auto}
+  @media (max-width:960px){.form{max-height:none}}
+  details{border-bottom:1px solid var(--line)}
+  details:last-child{border-bottom:0}
+  summary{padding:12px 14px;font-weight:700;cursor:pointer;list-style:none;display:flex;justify-content:space-between}
+  summary::after{content:"▾";color:var(--muted)}
+  details:not([open]) summary::after{content:"▸"}
+  .fields{padding:0 14px 14px;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .full{grid-column:1/-1}
+  label{display:block;font-size:12px;color:var(--muted);margin-bottom:3px}
+  input,textarea{width:100%;padding:7px 9px;border:1px solid var(--line);border-radius:5px;font:inherit;background:#fff}
+  input:focus,textarea:focus{outline:2px solid #bfdbfe;border-color:var(--primary)}
+  textarea{resize:vertical;min-height:38px}
+  .photo-row{display:flex;gap:8px;align-items:center}
+  .photo-row img{width:44px;height:52px;object-fit:cover;border:1px solid var(--line);border-radius:3px;background:#f3f4f6}
+  .hint{font-size:11px;color:var(--muted)}
+
+  .preview-wrap{padding:16px;overflow:auto}
+  .toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#111827;color:#fff;
+    padding:9px 16px;border-radius:6px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:20}
+  .toast.show{opacity:1}
+
+  /* Saved list dialog */
+  dialog{border:1px solid var(--line);border-radius:8px;padding:0;width:min(720px,95vw)}
+  dialog::backdrop{background:rgba(0,0,0,.35)}
+  .dlg-head{display:flex;gap:8px;padding:12px;border-bottom:1px solid var(--line);align-items:center}
+  .dlg-head input{flex:1}
+  .dlg-body{max-height:60vh;overflow:auto}
+  table{width:100%;border-collapse:collapse}
+  th,td{padding:8px 10px;border-bottom:1px solid #eee;text-align:left;font-size:13px}
+  th{background:#f9fafb;position:sticky;top:0}
+  .empty{padding:24px;text-align:center;color:var(--muted)}
+
+  /* ============ CERTIFICATE ============ */
+  .cert{width:200mm;min-height:281mm;margin:0 auto;background:#fff;color:#000;
+    padding:6mm;font-family:'Noto Sans Devanagari','Nirmala UI','Mangal',Arial,sans-serif;font-size:10.5pt;line-height:1.45}
+  .cert-inner{border:1.6px solid #000;min-height:269mm;padding:6mm 7mm;display:flex;flex-direction:column}
+  .c-top{display:grid;grid-template-columns:30mm 1fr 30mm;align-items:start}
+  .c-photo{width:28mm;height:34mm;border:1px solid #444;object-fit:cover;background:#fff}
+  .c-photo.empty{visibility:hidden}
+  .c-photo.right{justify-self:end}
+  .c-center{text-align:center}
+  .c-emblem{height:22mm;display:block;margin:0 auto 1mm}
+  .c-satyamev{font-size:8pt}
+  .c-gov{font-weight:700;font-size:11.5pt}
+  .c-small{font-size:9pt}
+  .c-title-mr{font-weight:700;font-size:12.5pt;margin-top:1mm}
+  .c-title-en{font-weight:700;font-size:12.5pt;letter-spacing:.2px}
+  .c-dots{border-top:2px dotted #000;margin:4mm 0 3mm}
+  .c-row{display:flex;justify-content:space-between}
+  .c-block{margin-top:3.2mm}
+  .c-block p{margin:0}
+  b{font-weight:700}
+  .c-foot{margin-top:auto;padding-top:10mm;display:grid;grid-template-columns:1fr 26mm 1.35fr;gap:4mm;align-items:end;font-size:9.5pt}
+  .c-qr{width:26mm;height:26mm;display:block}
+  .c-sign{text-align:center}
+  .c-sign .space{height:14mm}
+
+  @media print{
+    @page{size:A4;margin:0}
+    body{background:#fff}
+    header,.form,.toast,dialog,.no-print{display:none!important}
+    main{display:block;padding:0}
+    .panel{border:0;border-radius:0}
+    .preview-wrap{padding:0;overflow:visible}
+    .cert{width:210mm;height:297mm;min-height:0;padding:8mm;margin:0}
+    .cert-inner{min-height:0;height:100%}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>विवाह नोंदणी प्रमाणपत्र
+    <small>Certificate of Registration of Marriage — Form E</small></h1>
+  <button class="btn" id="btnNew">+ नवीन / New</button>
+  <button class="btn" id="btnList">जतन केलेले / Saved</button>
+  <button class="btn ok" id="btnSave">जतन करा / Save</button>
+  <button class="btn primary" id="btnPrint">प्रिंट / PDF</button>
+  <button class="btn" id="btnAccount" title="Change username / password">👤 <span id="who"></span></button>
+  <button class="btn" id="btnLogout">बाहेर / Logout</button>
+</header>
+
+<main>
+  <!-- ===== FORM ===== -->
+  <section class="panel form" id="form">
+    <details open>
+      <summary>प्रमाणपत्र तपशील / Certificate</summary>
+      <div class="fields">
+        <div><label>प्रमाणपत्र क्र. / Certificate No.</label><input data-k="certNo" inputmode="numeric"></div>
+        <div><label>नोंदणी दिनांक / Registration Date</label><input type="date" data-k="regDate"></div>
+        <div><label>खंड क्र. / Volume No.</label><input data-k="volume" inputmode="numeric"></div>
+        <div><label>अनुक्रमांक / Serial No.</label><input data-k="serial" inputmode="numeric"></div>
+      </div>
+    </details>
+
+    <details open>
+      <summary>पती / Husband</summary>
+      <div class="fields">
+        <div class="full"><label>पतीचे नाव (मराठी)</label><input data-k="hNameMr"></div>
+        <div class="full"><label>Husband Name (English)</label><input data-k="hNameEn" data-upper></div>
+        <div class="full"><label>आधार नंबर / Aadhaar No.</label><input data-k="hAadhaar" inputmode="numeric" maxlength="14"></div>
+        <div class="full"><label>राहणार (मराठी)</label><input data-k="hAddrMr" placeholder="गाव तालुका ___ जिल्हा ___"></div>
+        <div class="full"><label>Residing at (English)</label><input data-k="hAddrEn" data-upper placeholder="VILLAGE TAL ___ DIST ___"></div>
+        <div class="full"><label>फोटो / Photo</label>
+          <div class="photo-row"><img id="hPhotoThumb" alt=""><input type="file" accept="image/*" data-photo="hPhoto">
+            <button class="btn sm" type="button" data-clear="hPhoto">काढा</button></div></div>
+      </div>
+    </details>
+
+    <details open>
+      <summary>पत्नी / Wife</summary>
+      <div class="fields">
+        <div class="full"><label>पत्नीचे नाव (मराठी)</label><input data-k="wNameMr"></div>
+        <div class="full"><label>Wife Name (English)</label><input data-k="wNameEn" data-upper></div>
+        <div class="full"><label>आधार नंबर / Aadhaar No.</label><input data-k="wAadhaar" inputmode="numeric" maxlength="14"></div>
+        <div class="full"><label>राहणार (मराठी)</label><input data-k="wAddrMr"></div>
+        <div class="full"><label>Residing at (English)</label><input data-k="wAddrEn" data-upper></div>
+        <div class="full"><label>फोटो / Photo</label>
+          <div class="photo-row"><img id="wPhotoThumb" alt=""><input type="file" accept="image/*" data-photo="wPhoto">
+            <button class="btn sm" type="button" data-clear="wPhoto">काढा</button></div></div>
+      </div>
+    </details>
+
+    <details open>
+      <summary>विवाह / Marriage</summary>
+      <div class="fields">
+        <div class="full"><label>विवाह दिनांक / Date of Marriage</label><input type="date" data-k="marDate"></div>
+        <div class="full"><label>विवाह स्थळ (मराठी)</label><input data-k="marPlaceMr" placeholder="गाव तालुका ___ जिल्हा ___"></div>
+        <div class="full"><label>Place of Marriage (English)</label><input data-k="marPlaceEn" data-upper></div>
+        <div class="full"><label>शेरा / Remark</label><textarea data-k="remark" rows="2"></textarea></div>
+        <div class="full"><label>प्रमाणपत्र दिनांक / Issue Date</label><input type="date" data-k="issueDate"></div>
+      </div>
+    </details>
+
+    <details open id="officeBox">
+      <summary>ग्रामपंचायत तपशील / Gram Panchayat (saved once)</summary>
+      <div class="fields">
+        <div><label>ग्रामपंचायत / गाव (मराठी)</label><input data-k="gpVillageMr" data-office placeholder="उदा. साकोरे"></div>
+        <div><label>Gram Panchayat / Village (English)</label><input data-k="gpVillageEn" data-office placeholder="e.g. Sakore"></div>
+        <div><label>तालुका (मराठी)</label><input data-k="gpTalukaMr" data-office placeholder="उदा. नांदगाव"></div>
+        <div><label>Taluka (English)</label><input data-k="gpTalukaEn" data-office placeholder="e.g. Nandgaon"></div>
+        <div><label>जिल्हा (मराठी)</label><input data-k="gpDistrictMr" data-office placeholder="उदा. नाशिक"></div>
+        <div><label>District (English)</label><input data-k="gpDistrictEn" data-office placeholder="e.g. Nashik"></div>
+        <div><label>ठिकाण (मराठी) <span class="hint">रिकामे = गाव</span></label><input data-k="placeMr" data-office></div>
+        <div><label>Place (English) <span class="hint">blank = village</span></label><input data-k="placeEn" data-office></div>
+        <div class="full"><label>निबंधक पद (मराठी) / Registrar title</label><input data-k="regTitleMr" data-office></div>
+        <div class="full"><label>Registrar title (English)</label><input data-k="regTitleEn" data-office></div>
+        <div class="full"><label>राजमुद्रा / Emblem image</label>
+          <div class="photo-row"><img id="emblemThumb" alt=""><input type="file" accept="image/*" data-photo="emblem">
+            <button class="btn sm" type="button" data-clear="emblem">काढा</button></div>
+          <div class="hint">One time only. Or put a file named <b>emblem.png</b> in the public folder.</div></div>
+      </div>
+    </details>
+  </section>
+
+  <!-- ===== PREVIEW ===== -->
+  <section class="panel preview-wrap">
+    <div class="cert" id="cert">
+      <div class="cert-inner">
+        <div class="c-top">
+          <img class="c-photo" id="cHPhoto" alt="">
+          <div class="c-center">
+            <img class="c-emblem" id="cEmblem" alt="">
+            <div class="c-satyamev" id="cSatyamev">सत्यमेव जयते</div>
+            <div class="c-gov">महाराष्ट्र शासन</div>
+            <div class="c-small">(भाग चार-ब) महाराष्ट्र शासन राजपत्र, मे २०, १९९९/वैशाख ३०, शके १९२१</div>
+            <div class="c-small">नमुना -इ FORM -E</div>
+            <div class="c-title-mr">विवाह नोंदणीचे प्रमाणपत्र</div>
+            <div class="c-title-en">CERTIFICATE OF REGISTRATION OF MARRIAGE</div>
+            <div class="c-small">(पहा कलम ६(१) आणि नियम ५)(See Section 6(1) and Rule 5)</div>
+          </div>
+          <img class="c-photo right" id="cWPhoto" alt="">
+        </div>
+
+        <div class="c-dots"></div>
+
+        <div class="c-row"><span>प्रमाणपत्र क्र. <span data-v="certNoMr"></span></span><span>Certified No. <span data-v="certNo"></span></span></div>
+        <p style="margin:0">प्रमाणित करण्यात येते की,</p>
+        <p style="margin:0">Certified that the marriage between</p>
+
+        <div class="c-block">
+          <p><b>पतीचे नाव:</b> <span data-v="hNameMr"></span></p>
+          <p><b>Husbands Name:</b> <span data-v="hNameEn"></span></p>
+          <p><b>आधार नंबर/Aadhaar No:</b> <span data-v="hAadhaar"></span></p>
+        </div>
+        <div class="c-block">
+          <p><b>राहणार:</b> <span data-v="hAddrMr"></span></p>
+          <p><b>Residing at:</b> <span data-v="hAddrEn"></span></p>
+        </div>
+
+        <div class="c-block">
+          <p><b>पत्नीचे नाव:</b> <span data-v="wNameMr"></span></p>
+          <p><b>Wife Name:</b> <span data-v="wNameEn"></span></p>
+          <p><b>आधार नंबर/Aadhaar No:</b> <span data-v="wAadhaar"></span></p>
+        </div>
+        <div class="c-block">
+          <p><b>राहणार:</b> <span data-v="wAddrMr"></span></p>
+          <p><b>Residing at:</b> <span data-v="wAddrEn"></span></p>
+        </div>
+
+        <div class="c-block">
+          <p>यांचा विवाह दिनांक <span data-v="marDateMr"></span> रोजी <span data-v="marPlaceMr"></span> येथे विवाह विधी संपन्न झाला.</p>
+          <p>Solemnized on at <span data-v="marPlaceEn"></span> date of marriage <span data-v="marDate"></span>.</p>
+        </div>
+
+        <div class="c-block">
+          <p>त्यांची महाराष्ट्र विवाह मंडळाचे विनियमन आणि विवाह नोंद विधेयक, १९९८ अन्वये ठेवण्यात आलेल्या नोंदवहीच्या खंड क्रमांक <span data-v="volumeMr"></span> च्या अनुक्रमांक <span data-v="serialMr"></span> वर.</p>
+          <p>Registered of Marriages maintained under the Maharashtra Regulation of Marriage Bureaus and Registration of Marriages Act 1998, of Volume <span data-v="volume"></span> Serial No <span data-v="serial"></span>.</p>
+        </div>
+
+        <div class="c-block">
+          <p>दिनांक <span data-v="regDateMr"></span> रोजी माझ्याकडून नोंदणी करण्यात आली आहे.</p>
+          <p>On Date <span data-v="regDate"></span> registered by me.</p>
+        </div>
+
+        <div class="c-block">
+          <p>शेरा :- <span data-v="remark"></span></p>
+          <p>Remark:- <span data-v="remark2"></span></p>
+        </div>
+
+        <div class="c-foot">
+          <div>
+            <div>ठिकाण : <span data-v="placeMr"></span></div>
+            <div>Place: <span data-v="placeEn"></span></div>
+            <div>दिनांक : <span data-v="issueDateMr"></span></div>
+            <div>Date: <span data-v="issueDate"></span></div>
+          </div>
+          <img class="c-qr" src="qr.png" alt="QR">
+          <div class="c-sign">
+            <div class="space"></div>
+            <div data-v="regTitleMr"></div>
+            <div data-v="gpMr"></div>
+            <div data-v="regTitleEn"></div>
+            <div data-v="gpEn"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<dialog id="dlg">
+  <div class="dlg-head">
+    <input id="search" placeholder="नाव / प्रमाणपत्र क्र. शोधा — Search name or certificate no.">
+    <button class="btn" id="dlgClose">बंद</button>
+  </div>
+  <div class="dlg-body"><table><thead><tr><th>क्र.</th><th>पती / Husband</th><th>पत्नी / Wife</th><th>नोंदणी</th><th></th></tr></thead>
+    <tbody id="rows"></tbody></table><div class="empty" id="empty">अद्याप काहीही जतन केलेले नाही / Nothing saved yet</div></div>
+</dialog>
+
+<dialog id="acct">
+  <form id="acctForm" style="padding:18px;display:grid;gap:10px" autocomplete="off">
+    <div style="font-weight:700;font-size:15px">लॉगिन बदला / Change login</div>
+    <div class="hint" id="acctNote" style="color:#b45309"></div>
+    <div><label>नवीन वापरकर्ता नाव / New username</label><input id="aUser" autocomplete="username" required></div>
+    <div><label>नवीन पासवर्ड (किमान ८) / New password (min 8)</label><input id="aPass" type="password" autocomplete="new-password" minlength="8" required></div>
+    <div><label>नवीन पासवर्ड पुन्हा / Repeat new password</label><input id="aPass2" type="password" autocomplete="new-password" required></div>
+    <div><label>सध्याचा पासवर्ड / Current password</label><input id="aCur" type="password" autocomplete="current-password" required></div>
+    <div class="hint" id="acctErr" style="color:#b91c1c;min-height:16px"></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end">
+      <button type="button" class="btn" id="acctCancel">रद्द / Cancel</button>
+      <button type="submit" class="btn primary">बदला / Update</button>
+    </div>
+  </form>
+</dialog>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+  const LS_DRAFT = 'mc_draft_v2';
+  const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+  const local = {
+    get(k, d){ try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; }catch(e){ return d; } },
+    set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} },
+    del(k){ try{ localStorage.removeItem(k); }catch(e){} }
+  };
+
+  async function api(method, url, body){
+    const r = await fetch(url, { method, headers: body ? {'Content-Type':'application/json'} : {}, body: body ? JSON.stringify(body) : undefined });
+    if(r.status === 401){ location.href = '/login'; throw new Error('Please sign in again.'); }
+    const j = await r.json().catch(() => ({}));
+    if(!r.ok) throw new Error(j.error || 'Error ' + r.status);
+    return j;
+  }
+
+  const OFFICE_DEFAULTS = {
+    gpVillageMr:'', gpVillageEn:'', gpTalukaMr:'', gpTalukaEn:'', gpDistrictMr:'', gpDistrictEn:'',
+    placeMr:'', placeEn:'',
+    regTitleMr:'निबंधक विवाह नोंदणी तथा ग्रामसेवक / ग्रामविकास अधिकारी',
+    regTitleEn:'Registrar of Marriage Gramsevak/Village Development Officer',
+    emblem:''
+  };
+  const OFFICE_KEYS = Object.keys(OFFICE_DEFAULTS);
+  const CERT_KEYS = ['certNo','regDate','volume','serial','hNameMr','hNameEn','hAadhaar','hAddrMr','hAddrEn','hPhoto',
+    'wNameMr','wNameEn','wAadhaar','wAddrMr','wAddrEn','wPhoto','marDate','marPlaceMr','marPlaceEn','remark','issueDate'];
+
+  let office = {...OFFICE_DEFAULTS};
+  let data = {};          // current certificate (includes office fields)
+  let editingId = null;   // database id of the certificate being edited
+  let savedSnapshot = ''; // to detect unsaved changes
+
+  const today = () => { const d = new Date(); d.setMinutes(d.getMinutes()-d.getTimezoneOffset()); return d.toISOString().slice(0,10); };
+  const mrDigits = s => String(s ?? '').replace(/[0-9]/g, d => '०१२३४५६७८९'[d]);
+  const fmtDate = iso => { if(!iso) return ''; const [y,m,d] = String(iso).slice(0,10).split('-'); return `${d}/${m}/${y}`; };
+  const fmtAadhaar = s => String(s||'').replace(/\D/g,'').slice(0,12);
+  const snapshot = () => JSON.stringify(CERT_KEYS.map(k => data[k] || ''));
+
+  async function blank(){
+    let n = '1';
+    try{ n = (await api('GET','/api/certificates/next-no')).next; }catch(e){ toast(e.message); }
+    return Object.assign({
+      certNo:n, regDate:today(), volume:'1', serial:n,
+      hNameMr:'', hNameEn:'', hAadhaar:'', hAddrMr:'', hAddrEn:'', hPhoto:'',
+      wNameMr:'', wNameEn:'', wAadhaar:'', wAddrMr:'', wAddrEn:'', wPhoto:'',
+      marDate:'', marPlaceMr:'', marPlaceEn:'', remark:'', issueDate:today()
+    }, office);
+  }
+
+  function fillForm(){
+    $$('[data-k]').forEach(el => { el.value = data[el.dataset.k] ?? ''; });
+    ['hPhoto','wPhoto','emblem'].forEach(k => { const t = $('#'+k+'Thumb'); t.src = data[k] || ''; t.style.visibility = data[k] ? 'visible':'hidden'; });
+    $$('[data-photo]').forEach(i => i.value = '');
+    render();
+  }
+
+  function render(){
+    const v = {
+      ...data,
+      certNoMr: mrDigits(data.certNo),
+      hAadhaar: fmtAadhaar(data.hAadhaar), wAadhaar: fmtAadhaar(data.wAadhaar),
+      marDate: fmtDate(data.marDate), marDateMr: mrDigits(fmtDate(data.marDate)),
+      regDate: fmtDate(data.regDate), regDateMr: mrDigits(fmtDate(data.regDate)),
+      issueDate: fmtDate(data.issueDate), issueDateMr: mrDigits(fmtDate(data.issueDate)),
+      volumeMr: mrDigits(data.volume), serialMr: mrDigits(data.serial),
+      remark2: data.remark,
+      placeMr: data.placeMr || data.gpVillageMr || '',
+      placeEn: data.placeEn || data.gpVillageEn || '',
+      gpMr: gpLine('ग्रामपंचायत:', data.gpVillageMr, ' ,ता.', data.gpTalukaMr, ', जि.', data.gpDistrictMr, '.'),
+      gpEn: gpLine('GramPanchayat: ', data.gpVillageEn, ' ,Tal.', data.gpTalukaEn, ' ,Dist.', data.gpDistrictEn, '')
+    };
+    $$('[data-v]').forEach(el => { el.textContent = v[el.dataset.v] ?? ''; });
+    setImg('#cHPhoto', data.hPhoto);
+    setImg('#cWPhoto', data.wPhoto);
+    const em = $('#cEmblem');
+    em.onerror = () => { em.style.display = 'none'; };
+    em.style.display = '';
+    em.src = data.emblem || 'emblem.png';
+  }
+  function gpLine(p0, v, p1, t, p2, d, end){
+    if(!v && !t && !d) return '';
+    return (v ? p0 + v : '') + (t ? p1 + t : '') + (d ? p2 + d : '') + end;
+  }
+  function setImg(sel, src){ const el = $(sel); if(src){ el.src = src; el.classList.remove('empty'); } else { el.removeAttribute('src'); el.classList.add('empty'); } }
+
+  // Office details are shared by everyone: saved to the database, debounced.
+  let officeTimer;
+  function saveOffice(){
+    OFFICE_KEYS.forEach(k => office[k] = data[k] ?? '');
+    clearTimeout(officeTimer);
+    officeTimer = setTimeout(() => api('PUT','/api/settings', office).catch(e => toast(e.message)), 600);
+  }
+  const saveDraft = () => local.set(LS_DRAFT, {data: Object.fromEntries(CERT_KEYS.map(k => [k, data[k]])), editingId});
+
+  // Shrink an uploaded image so records stay small.
+  function readImage(file, maxW, maxH){
+    return new Promise((res, rej) => {
+      const fr = new FileReader();
+      fr.onload = () => { const img = new Image(); img.onload = () => {
+        const s = Math.min(1, maxW/img.width, maxH/img.height);
+        const c = document.createElement('canvas'); c.width = Math.round(img.width*s); c.height = Math.round(img.height*s);
+        const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0,0,c.width,c.height); ctx.drawImage(img,0,0,c.width,c.height);
+        res(c.toDataURL('image/jpeg', .85)); }; img.onerror = rej; img.src = fr.result; };
+      fr.onerror = rej; fr.readAsDataURL(file);
+    });
+  }
+
+  // ---- form events ----
+  $('#form').addEventListener('input', e => {
+    const el = e.target, k = el.dataset.k; if(!k) return;
+    if(el.hasAttribute('data-upper')){ const p = el.selectionStart; el.value = el.value.toUpperCase(); try{ el.setSelectionRange(p,p); }catch(_){} }
+    if(k === 'hAadhaar' || k === 'wAadhaar'){ el.value = el.value.replace(/[^\d ]/g,''); }
+    data[k] = el.value;
+    if(el.hasAttribute('data-office')) saveOffice();
+    saveDraft();
+    render();
+  });
+
+  $$('[data-photo]').forEach(inp => inp.addEventListener('change', async () => {
+    const f = inp.files[0]; if(!f) return;
+    const k = inp.dataset.photo;
+    try{
+      data[k] = await readImage(f, k === 'emblem' ? 300 : 360, k === 'emblem' ? 300 : 440);
+      if(k === 'emblem') saveOffice(); else saveDraft();
+      fillForm();
+    }catch(e){ toast('फोटो उघडता आला नाही / Could not read image'); }
+  }));
+  $$('[data-clear]').forEach(b => b.addEventListener('click', () => {
+    const k = b.dataset.clear; data[k] = '';
+    if(k === 'emblem') saveOffice(); else saveDraft();
+    fillForm();
+  }));
+
+  function validate(){
+    const need = [['gpVillageMr','ग्रामपंचायत'],['gpTalukaMr','तालुका'],['gpDistrictMr','जिल्हा'],['gpVillageEn','Village'],['gpTalukaEn','Taluka'],['gpDistrictEn','District'],
+      ['hNameMr','पतीचे नाव'],['hNameEn','Husband Name'],['wNameMr','पत्नीचे नाव'],['wNameEn','Wife Name'],['marDate','विवाह दिनांक'],['certNo','प्रमाणपत्र क्र.']];
+    const miss = need.filter(([k]) => !String(data[k]||'').trim()).map(x=>x[1]);
+    if(miss.length){ toast('भरा / Fill: ' + miss.join(', ')); return false; }
+    return true;
+  }
+
+  let saving = false;
+  async function save(){
+    if(saving || !validate()) return false;
+    saving = true; $('#btnSave').disabled = true;
+    try{
+      const body = {}; [...CERT_KEYS, ...OFFICE_KEYS.filter(k => k !== 'emblem')].forEach(k => body[k] = data[k] ?? '');
+      const rec = editingId ? await api('PUT', '/api/certificates/' + editingId, body) : await api('POST', '/api/certificates', body);
+      editingId = rec.id;
+      savedSnapshot = snapshot();
+      saveDraft();
+      toast('जतन झाले / Saved ✓');
+      return true;
+    }catch(e){ toast(e.message); return false; }
+    finally{ saving = false; $('#btnSave').disabled = false; }
+  }
+
+  async function newCert(){
+    data = await blank(); editingId = null; savedSnapshot = snapshot();
+    saveDraft(); fillForm();
+    $('[data-k="hNameMr"]').focus();
+  }
+  const isDirty = () => (data.hNameMr || data.wNameMr || data.hNameEn || data.wNameEn) && snapshot() !== savedSnapshot;
+
+  $('#btnSave').onclick = save;
+  $('#btnNew').onclick = () => { if(isDirty() && !confirm('जतन न केलेले बदल जातील. पुढे? / Unsaved changes will be lost. Continue?')) return; newCert(); };
+  $('#btnPrint').onclick = async () => { if(await save()) setTimeout(() => window.print(), 50); };
+  $('#btnLogout').onclick = async () => {
+    if(isDirty() && !confirm('जतन न केलेले बदल जातील. पुढे? / Unsaved changes will be lost. Continue?')) return;
+    try{ await api('POST','/api/logout'); }catch(e){}
+    local.del(LS_DRAFT); location.href = '/login';
+  };
+
+  // ---- saved list (from database) ----
+  let listTimer;
+  async function renderList(){
+    const q = $('#search').value.trim();
+    let recs = [];
+    try{ recs = await api('GET', '/api/certificates' + (q ? '?q=' + encodeURIComponent(q) : '')); }catch(e){ toast(e.message); }
+    if(q !== $('#search').value.trim()) return; // a newer search is running
+    $('#empty').style.display = recs.length ? 'none' : 'block';
+    $('#rows').innerHTML = '';
+    recs.forEach(r => {
+      const tr = document.createElement('tr');
+      const cell = t => { const td = document.createElement('td'); td.textContent = t; tr.appendChild(td); };
+      cell(r.certNo); cell(r.hNameMr || r.hNameEn); cell(r.wNameMr || r.wNameEn); cell(fmtDate(r.regDate));
+      const td = document.createElement('td'); td.style.whiteSpace = 'nowrap';
+      const open = document.createElement('button'); open.className = 'btn sm'; open.textContent = 'उघडा / Open';
+      open.onclick = async () => {
+        if(isDirty() && !confirm('जतन न केलेले बदल जातील. पुढे? / Unsaved changes will be lost. Continue?')) return;
+        try{
+          const full = await api('GET', '/api/certificates/' + r.id);
+          data = {...OFFICE_DEFAULTS, ...full, emblem: office.emblem};
+          // Fall back to current office details for any blank ones on older records.
+          OFFICE_KEYS.forEach(k => { if(!data[k]) data[k] = office[k]; });
+          editingId = full.id; savedSnapshot = snapshot(); saveDraft(); fillForm(); $('#dlg').close();
+        }catch(e){ toast(e.message); }
+      };
+      const del = document.createElement('button'); del.className = 'btn sm danger'; del.textContent = 'हटवा'; del.style.marginLeft = '4px';
+      del.onclick = async () => {
+        if(!confirm('प्रमाणपत्र क्र. ' + r.certNo + ' कायमचे हटवायचे? / Delete permanently? This cannot be undone.')) return;
+        try{ await api('DELETE', '/api/certificates/' + r.id); if(editingId === r.id){ editingId = null; savedSnapshot = ''; } renderList(); toast('हटवले / Deleted'); }
+        catch(e){ toast(e.message); }
+      };
+      td.append(open, del); tr.appendChild(td);
+      $('#rows').appendChild(tr);
+    });
+  }
+  $('#btnList').onclick = () => { $('#search').value = ''; renderList(); $('#dlg').showModal(); $('#search').focus(); };
+  $('#dlgClose').onclick = () => $('#dlg').close();
+  $('#search').oninput = () => { clearTimeout(listTimer); listTimer = setTimeout(renderList, 250); };
+
+  // ---- account ----
+  function openAccount(forced){
+    $('#aUser').value = $('#who').textContent; $('#aPass').value = $('#aPass2').value = $('#aCur').value = ''; $('#acctErr').textContent = '';
+    $('#acctNote').textContent = forced ? 'सुरक्षेसाठी डिफॉल्ट लॉगिन बदला / Please change the default login for security.' : '';
+    $('#acct').showModal();
+  }
+  $('#btnAccount').onclick = () => openAccount(false);
+  $('#acctCancel').onclick = () => $('#acct').close();
+  $('#acctForm').onsubmit = async e => {
+    e.preventDefault();
+    if($('#aPass').value !== $('#aPass2').value){ $('#acctErr').textContent = 'पासवर्ड जुळत नाही / Passwords do not match'; return; }
+    try{
+      const r = await api('POST','/api/account', { username: $('#aUser').value.trim(), newPassword: $('#aPass').value, currentPassword: $('#aCur').value });
+      $('#who').textContent = r.username; $('#acct').close(); toast('लॉगिन बदलले / Login updated ✓');
+    }catch(err){ $('#acctErr').textContent = err.message; }
+  };
+
+  // Ctrl+S save, Ctrl+P print
+  document.addEventListener('keydown', e => {
+    if((e.ctrlKey||e.metaKey) && e.key.toLowerCase() === 's'){ e.preventDefault(); save(); }
+    if((e.ctrlKey||e.metaKey) && e.key.toLowerCase() === 'p'){ e.preventDefault(); $('#btnPrint').click(); }
+  });
+  window.addEventListener('beforeunload', e => { if(isDirty()){ e.preventDefault(); e.returnValue = ''; } });
+
+  let tt; function toast(m){ const t = $('#toast'); t.textContent = m; t.classList.add('show'); clearTimeout(tt); tt = setTimeout(()=>t.classList.remove('show'), 3000); }
+
+  // ---- start ----
+  (async () => {
+    try{
+      const me = await api('GET','/api/me');
+      $('#who').textContent = me.username;
+      office = {...OFFICE_DEFAULTS, ...(await api('GET','/api/settings'))};
+      if(!office.regTitleMr) office.regTitleMr = OFFICE_DEFAULTS.regTitleMr;
+      if(!office.regTitleEn) office.regTitleEn = OFFICE_DEFAULTS.regTitleEn;
+      const draft = local.get(LS_DRAFT, null);
+      if(draft && draft.data && (draft.data.hNameMr || draft.data.hNameEn || draft.data.wNameMr || draft.data.wNameEn)){
+        data = Object.assign(await blank(), draft.data, office); editingId = draft.editingId || null;
+        savedSnapshot = editingId ? snapshot() : ''; fillForm();
+      } else await newCert();
+
+      const box = $('#officeBox');
+      if(!data.gpVillageMr){ $('#form').prepend(box); box.open = true; $('[data-k="gpVillageMr"]').focus(); }
+      else box.open = false;
+
+      if(me.mustChange) openAccount(true);
+    }catch(e){ toast(e.message); }
+  })();
+})();
+</script>
+</body>
+</html>

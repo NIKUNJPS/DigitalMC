@@ -22,8 +22,8 @@
 </head>
 <body>
 <form id="f" autocomplete="on">
-  <h1>विवाह नोंदणी प्रमाणपत्र</h1>
-  <p class="sub">Marriage Certificate — Login</p>
+  <h1>ॲडमिन लॉगिन</h1>
+  <p class="sub">ग्रामपंचायत गंगावऱ्हे-सावरगाव — Admin Login</p>
   <label for="u">वापरकर्ता नाव / Username</label>
   <input id="u" name="username" autocomplete="username" required autofocus>
   <label for="p">पासवर्ड / Password</label>
@@ -41,7 +41,7 @@ document.getElementById('f').addEventListener('submit', async ev => {
       body: JSON.stringify({ username: document.getElementById('u').value, password: document.getElementById('p').value }) });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(j.error || 'Login failed');
-    location.href = '/';
+    location.href = '/admin';
   } catch (err) { e.textContent = err.message; b.disabled = false; }
 });
 </script>

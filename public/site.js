@@ -20,6 +20,9 @@
     return j;
   }
   const A = f => '/assets/' + f;
+  // Server feature flags (is email OTP available?), fetched once.
+  let cfgP = null;
+  const getConfig = () => cfgP || (cfgP = api('GET', '/api/public/config').catch(() => ({ emailOtp: false })));
 
   // ======================= DATA =======================
   const MINISTERS = [
@@ -124,7 +127,7 @@
         ['wPhoto', 'पत्नीचा फोटो / Wife photo', 0, 'photo'],
         ['h', 'विवाहाची माहिती / Marriage details'], ['marDate', 'विवाह दिनांक / Date of marriage', 1, 'date'],
         ['marPlaceMr', 'विवाह स्थळ (मराठी)'], ['marPlaceEn', 'Place of marriage (English)', 0, 'upper'],
-        ['h', 'संपर्क / Contact'], ['applicantName', 'अर्जदाराचे नाव / Applicant name'], ['email', 'ईमेल / Email (optional)', 0, 'email']
+        ['h', 'संपर्क / Contact'], ['applicantName', 'अर्जदाराचे नाव / Applicant name']
       ]
     }
   };
@@ -339,8 +342,12 @@
         <a href="/${type}-certificate" data-link>← ${t('माहितीकडे परत', 'Back to details')}</a>
         <form class="form" id="applyForm" novalidate style="margin-top:12px">
           ${c.fields.map(fieldHtml).join('')}
-          <h3>${t('मोबाईल नंबर', 'Mobile number')}</h3>
+          <h3>${t('मोबाईल व ईमेल', 'Mobile & email')}</h3>
           <div><label for="f_mobile">${t('मोबाईल नंबर', 'Mobile number')} <span class="req">*</span></label><input id="f_mobile" name="mobile" inputmode="numeric" maxlength="10" required placeholder="10 अंकी / 10 digits"><div class="hint">${t('अर्जाची स्थिती तपासण्यासाठी हाच नंबर लागेल', 'You will need this number to track your application')}</div></div>
+          <div><label for="f_email">${t('ईमेल (ऐच्छिक)', 'Email (optional)')}</label>
+            <div class="otp-row"><input id="f_email" name="email" type="email" maxlength="120" autocomplete="email"><button class="btn" type="button" id="emailOtpBtn" hidden>${t('OTP पाठवा', 'Send OTP')}</button></div>
+            <div class="otp-row" id="emailOtpBox" hidden><input id="f_emailOtp" inputmode="numeric" maxlength="6" placeholder="${t('६ अंकी OTP', '6-digit OTP')}" autocomplete="one-time-code"><button class="btn primary" type="button" id="emailOtpVerify">${t('पडताळा', 'Verify')}</button></div>
+            <div class="hint" id="emailHint">${t('ईमेल दिल्यास अर्जाची स्थिती ईमेलवर कळवली जाईल व ईमेल OTP ने स्थिती पाहता येईल.', 'With an email you get status updates by email and can track using an email OTP.')}</div></div>
           <div class="full"><label style="font-weight:400;display:flex;gap:8px;align-items:flex-start"><input type="checkbox" id="agree" style="width:auto;margin-top:5px"> ${t('मी दिलेली माहिती खरी व अचूक आहे.', 'I confirm the information given is true and correct.')}</label></div>
           <div class="full err" id="applyErr"></div>
           <div class="full"><button class="btn primary" type="submit">${t('अर्ज सादर करा', 'Submit Application')}</button></div>
@@ -359,8 +366,45 @@
       fr.onerror = rej; fr.readAsDataURL(file);
     });
   }
+  // Email + OTP on the application form. Returns a getter for the proof (null if not verified).
+  function bindEmailOtp(f) {
+    const email = $('#f_email', f), btn = $('#emailOtpBtn', f), box = $('#emailOtpBox', f), hint = $('#emailHint', f);
+    const st = { enabled: false, proof: null, verifiedFor: '' };
+    getConfig().then(c => { st.enabled = !!c.emailOtp; btn.hidden = !st.enabled; });
+    email.addEventListener('input', () => {
+      if (st.verifiedFor && email.value.trim().toLowerCase() !== st.verifiedFor) {
+        st.proof = null; st.verifiedFor = ''; btn.hidden = !st.enabled; btn.disabled = false;
+        hint.textContent = t('ईमेल बदलला — पुन्हा OTP ने पडताळा.', 'Email changed — verify again with an OTP.');
+      }
+    });
+    btn.onclick = async () => {
+      const e = email.value.trim();
+      if (!/^\S+@\S+\.\S+$/.test(e)) { hint.textContent = t('वैध ईमेल टाका.', 'Enter a valid email.'); email.focus(); return; }
+      btn.disabled = true;
+      try {
+        const r = await api('POST', '/api/public/otp', { purpose: 'apply', email: e });
+        hint.textContent = r.message; box.hidden = false; $('#f_emailOtp', f).focus();
+        let n = 60; const tick = setInterval(() => { btn.textContent = `${t('पुन्हा पाठवा', 'Resend')} (${--n})`; if (n <= 0) { clearInterval(tick); btn.disabled = false; btn.textContent = t('पुन्हा पाठवा', 'Resend'); } }, 1000);
+      } catch (ex) { hint.textContent = ex.message; btn.disabled = false; }
+    };
+    $('#emailOtpVerify', f).onclick = async () => {
+      try {
+        const r = await api('POST', '/api/public/otp/verify', { purpose: 'apply', email: email.value.trim(), code: $('#f_emailOtp', f).value.trim() });
+        st.proof = r.emailProof; st.verifiedFor = email.value.trim().toLowerCase();
+        box.hidden = true; btn.hidden = true; hint.innerHTML = '✅ ' + esc(t('ईमेल पडताळला', 'Email verified'));
+      } catch (ex) { hint.textContent = ex.message; }
+    };
+    return {
+      check() { // error text, or '' when ok to submit
+        if (!email.value.trim() || !st.enabled) return '';
+        return st.proof ? '' : t('ईमेल OTP ने पडताळा किंवा ईमेल रिकामा ठेवा.', 'Verify your email with the OTP, or leave the email empty.');
+      },
+      proof: () => st.proof
+    };
+  }
   function bindApply(type) {
     const f = $('#applyForm'); if (!f) return;
+    const otp = bindEmailOtp(f);
     const photos = {};
     $$('[data-upper]', f).forEach(i => i.addEventListener('input', () => { const p = i.selectionStart; i.value = i.value.toUpperCase(); try { i.setSelectionRange(p, p); } catch (e) {} }));
     $$('[data-photo]', f).forEach(i => i.addEventListener('change', async () => {
@@ -376,10 +420,11 @@
       if (missing.length) { err.textContent = t('कृपया * असलेली सर्व माहिती भरा.', 'Please fill all fields marked *.'); missing[0].focus(); return; }
       if (!/^[6-9]\d{9}$/.test(d.mobile)) { err.textContent = t('वैध १० अंकी मोबाईल नंबर टाका.', 'Enter a valid 10-digit mobile number.'); $('#f_mobile').focus(); return; }
       for (const k of ['aadhaar', 'hAadhaar', 'wAadhaar']) if (d[k] && d[k].replace(/\D/g, '').length !== 12) { err.textContent = t('आधार क्रमांक १२ अंकी असावा.', 'Aadhaar must be 12 digits.'); $('#f_' + k).focus(); return; }
+      const emailErr = otp.check(); if (emailErr) { err.textContent = emailErr; $('#f_email').focus(); return; }
       if (!$('#agree').checked) { err.textContent = t('कृपया माहिती खरी असल्याची खात्री करा.', 'Please confirm the declaration.'); return; }
       const b = f.querySelector('button[type=submit]'); b.disabled = true; b.textContent = t('पाठवत आहे…', 'Submitting…');
       try {
-        const r = await api('POST', '/api/public/applications', { type, data: d });
+        const r = await api('POST', '/api/public/applications', { type, data: d, emailProof: otp.proof() });
         const c = CERTS[type];
         $('#applyBox').innerHTML = `<div class="ok-box"><div class="tick">✅</div><h2 style="margin:6px 0">${t('अर्ज यशस्वीरीत्या सादर झाला', 'Application submitted')}</h2>
           <p>${t('तुमचा टोकन नंबर', 'Your token number')}:</p><div class="token">${esc(r.token)}</div>
@@ -435,35 +480,75 @@
   const TYPE_NAMES = { marriage: ['विवाह नोंदणी', 'Marriage registration'], birth: ['जन्म प्रमाणपत्र', 'Birth certificate'], death: ['मृत्यू प्रमाणपत्र', 'Death certificate'],
     residence: ['रहिवासी प्रमाणपत्र', 'Residence certificate'], grievance: ['तक्रार', 'Grievance'], contact: ['संदेश', 'Message'] };
   const STATUS_NAMES = { submitted: ['सादर केला', 'Submitted'], in_review: ['तपासणी सुरू', 'In review'], approved: ['मंजूर', 'Approved'], completed: ['पूर्ण', 'Completed'], rejected: ['नाकारला', 'Rejected'] };
-  pages['/track'] = () => page(t('अर्ज स्थिती तपासा', 'Track Application'), t('टोकन नंबर व मोबाईल नंबर टाका', 'Enter your token and mobile number'), `
-    <section class="block"><div class="card" style="max-width:640px;margin:0 auto">
+  const EVENT_NAMES = { submitted: ['अर्ज सादर केला', 'Application submitted'], status: ['स्थिती बदलली', 'Status updated'],
+    created: ['प्रमाणपत्र तयार — मंजुरीसाठी पाठवले', 'Certificate prepared — sent for approval'], edited: ['प्रमाणपत्र दुरुस्त — पुन्हा मंजुरीसाठी', 'Certificate corrected — sent for approval again'],
+    approved: ['✅ प्रमाणपत्र मंजूर', '✅ Certificate approved'], rejected: ['❌ नाकारले', '❌ Rejected'],
+    cancelled: ['⛔ प्रमाणपत्र रद्द', '⛔ Certificate cancelled'], restored: ['♻️ प्रमाणपत्र पुन्हा वैध', '♻️ Certificate restored'] };
+  pages['/track'] = () => page(t('अर्ज स्थिती तपासा', 'Track Application'), t('टोकन नंबर (Unique ID) व मोबाईल नंबर किंवा ईमेल OTP वापरा', 'Use your token (unique ID) with your mobile number or an email OTP'), `
+    <section class="block"><div class="card" style="max-width:680px;margin:0 auto">
+      <div class="tabs" id="trackTabs" hidden><button class="on" data-m="mobile">📱 ${t('मोबाईल नंबरने', 'With mobile')}</button><button data-m="email">✉️ ${t('ईमेल OTP ने', 'With email OTP')}</button></div>
       <form class="form" id="trackForm" novalidate>
-        <div><label>${t('टोकन नंबर', 'Token number')}</label><input name="token" required placeholder="MR-2026-123456" style="text-transform:uppercase"></div>
-        <div><label>${t('मोबाईल नंबर', 'Mobile number')}</label><input name="mobile" required inputmode="numeric" maxlength="10"></div>
+        <div><label>${t('टोकन नंबर / Unique ID', 'Token number / Unique ID')}</label><input name="token" required placeholder="MR-2026-123456" style="text-transform:uppercase"></div>
+        <div data-for="mobile"><label>${t('मोबाईल नंबर', 'Mobile number')}</label><input name="mobile" inputmode="numeric" maxlength="10"></div>
+        <div data-for="email" hidden><label>${t('अर्जातील ईमेल', 'Email given in the application')}</label><div class="otp-row"><input name="email" type="email" maxlength="120"><button class="btn" type="button" id="trackOtpBtn">${t('OTP पाठवा', 'Send OTP')}</button></div></div>
+        <div data-for="email" hidden><label>OTP</label><input name="otp" inputmode="numeric" maxlength="6" placeholder="${t('६ अंकी OTP', '6-digit OTP')}" autocomplete="one-time-code"></div>
+        <div class="full hint" id="trackHint"></div>
         <div class="full err" id="trackErr"></div>
         <div class="full"><button class="btn primary" type="submit">🔎 ${t('स्थिती पहा', 'Check status')}</button></div>
       </form><div id="trackOut"></div></div></section>`);
+  function showTrack(r) {
+    const order = ['submitted', 'in_review', 'approved', 'completed'];
+    const idx = r.status === 'rejected' ? -1 : order.indexOf(r.status);
+    const cs = r.certificateStatus;
+    const certNote = r.certificate
+      ? `<p class="notice">🎉 ${t('तुमचे विवाह प्रमाणपत्र मंजूर झाले आहे. प्रमाणपत्र ID', 'Your marriage certificate has been approved. Certificate ID')}: <b>${esc(r.certificate.id)}</b> —
+          <a data-link href="/marriagecertificate?id=${encodeURIComponent(r.certificate.id)}&code=${encodeURIComponent(r.certificate.code)}">${t('ऑनलाइन पडताळणी पहा', 'View online verification')}</a>. ${t('मूळ प्रत ग्रामपंचायत कार्यालयातून घ्या.', 'Collect the original from the Gram Panchayat office.')}</p>`
+      : cs === 'pending' ? `<p class="notice">⏳ ${t('तुमचे प्रमाणपत्र तयार आहे व प्रशासकाच्या मंजुरीची वाट पाहत आहे.', 'Your certificate is prepared and awaiting the admin\'s approval.')}</p>`
+      : cs === 'cancelled' ? `<p class="notice">⛔ ${t('हे प्रमाणपत्र रद्द केले आहे. कार्यालयाशी संपर्क साधा.', 'This certificate has been cancelled. Please contact the office.')}</p>` : '';
+    $('#trackOut').innerHTML = `<hr style="border:0;border-top:1px solid var(--line);margin:18px 0">
+      <div class="kv"><div>${t('टोकन', 'Token')}</div><div><b>${esc(r.token)}</b></div>
+      <div>${t('प्रकार', 'Type')}</div><div>${esc(t(...(TYPE_NAMES[r.type] || [r.type])))}</div>
+      <div>${t('सादर दिनांक', 'Submitted')}</div><div>${fmtDT(r.createdAt)}</div>
+      <div>${t('स्थिती', 'Status')}</div><div><span class="badge b-${esc(r.status)}">${esc(t(...(STATUS_NAMES[r.status] || [r.status])))}</span></div>
+      ${r.note ? `<div>${t('कार्यालयाची टीप', 'Office note')}</div><div>${esc(r.note)}</div>` : ''}</div>
+      ${r.status === 'rejected' ? '' : `<div class="steps">${order.map((s, i) => `<div class="${i <= idx ? 'done' : ''}">${esc(t(...STATUS_NAMES[s]))}</div>`).join('')}</div>`}
+      ${certNote}
+      ${r.history && r.history.length ? `<h3 style="margin:18px 0 6px">${t('प्रगती इतिहास', 'Progress history')}</h3><ul class="tl">${r.history.map(e => `<li>
+        <b>${esc(t(...(EVENT_NAMES[e.action] || [e.action, e.action])))}</b>${e.action === 'status' && STATUS_NAMES[e.status] ? ` — ${esc(t(...STATUS_NAMES[e.status]))}` : ''}
+        ${e.note ? `<div>${esc(e.note)}</div>` : ''}<small>${fmtDT(e.at)}</small></li>`).join('')}</ul>` : ''}`;
+  }
   function bindTrack(params) {
     const f = $('#trackForm'); if (!f) return;
+    let mode = 'mobile';
+    const setMode = m => { mode = m; $$('#trackTabs button').forEach(b => b.classList.toggle('on', b.dataset.m === m)); $$('[data-for]', f).forEach(d => { d.hidden = d.dataset.for !== m; }); $('#trackErr').textContent = ''; };
+    getConfig().then(c => { if (c.emailOtp) $('#trackTabs').hidden = false; });
+    $$('#trackTabs button').forEach(b => b.onclick = () => setMode(b.dataset.m));
     if (params.get('token')) f.token.value = params.get('token');
+    $('#trackOtpBtn').onclick = async () => {
+      const token = f.token.value.trim().toUpperCase(), email = f.email.value.trim(), err = $('#trackErr');
+      err.textContent = '';
+      if (!token || !/^\S+@\S+\.\S+$/.test(email)) { err.textContent = t('टोकन व ईमेल टाका.', 'Enter the token and email.'); return; }
+      const b = $('#trackOtpBtn'); b.disabled = true;
+      try {
+        const r = await api('POST', '/api/public/otp', { purpose: 'track', token, email });
+        $('#trackHint').textContent = r.message; f.otp.focus();
+        let n = 60; const tick = setInterval(() => { b.textContent = `${t('पुन्हा पाठवा', 'Resend')} (${--n})`; if (n <= 0) { clearInterval(tick); b.disabled = false; b.textContent = t('पुन्हा पाठवा', 'Resend'); } }, 1000);
+      } catch (ex) { err.textContent = ex.message; b.disabled = false; }
+    };
     f.onsubmit = async e => {
       e.preventDefault();
-      const token = f.token.value.trim().toUpperCase(), mobile = f.mobile.value.trim(), err = $('#trackErr'), out = $('#trackOut');
-      err.textContent = ''; out.innerHTML = '';
-      if (!token || !/^\d{10}$/.test(mobile)) { err.textContent = t('टोकन व १० अंकी मोबाईल नंबर टाका.', 'Enter the token and 10-digit mobile number.'); return; }
+      const token = f.token.value.trim().toUpperCase(), err = $('#trackErr');
+      err.textContent = ''; $('#trackOut').innerHTML = '';
       try {
-        const r = await api('GET', `/api/public/applications/${encodeURIComponent(token)}?mobile=${encodeURIComponent(mobile)}`);
-        const order = ['submitted', 'in_review', 'approved', 'completed'];
-        const idx = r.status === 'rejected' ? -1 : order.indexOf(r.status);
-        out.innerHTML = `<hr style="border:0;border-top:1px solid var(--line);margin:18px 0">
-          <div class="kv"><div>${t('टोकन', 'Token')}</div><div><b>${esc(r.token)}</b></div>
-          <div>${t('प्रकार', 'Type')}</div><div>${esc(t(...(TYPE_NAMES[r.type] || [r.type])))}</div>
-          <div>${t('सादर दिनांक', 'Submitted')}</div><div>${fmtDT(r.createdAt)}</div>
-          <div>${t('स्थिती', 'Status')}</div><div><span class="badge b-${esc(r.status)}">${esc(t(...(STATUS_NAMES[r.status] || [r.status])))}</span></div>
-          ${r.note ? `<div>${t('कार्यालयाची टीप', 'Office note')}</div><div>${esc(r.note)}</div>` : ''}</div>
-          ${r.status === 'rejected' ? '' : `<div class="steps">${order.map((s, i) => `<div class="${i <= idx ? 'done' : ''}">${esc(t(...STATUS_NAMES[s]))}</div>`).join('')}</div>`}
-          ${r.certificate ? `<p class="notice">🎉 ${t('तुमचे विवाह प्रमाणपत्र तयार आहे. प्रमाणपत्र ID', 'Your marriage certificate is ready. Certificate ID')}: <b>${esc(r.certificate.id)}</b> —
-            <a data-link href="/marriagecertificate?id=${encodeURIComponent(r.certificate.id)}&code=${encodeURIComponent(r.certificate.code)}">${t('ऑनलाइन पडताळणी पहा', 'View online verification')}</a>. ${t('मूळ प्रत ग्रामपंचायत कार्यालयातून घ्या.', 'Collect the original from the Gram Panchayat office.')}</p>` : ''}`;
+        if (mode === 'email') {
+          const email = f.email.value.trim(), code = f.otp.value.trim();
+          if (!token || !email || !/^\d{6}$/.test(code)) { err.textContent = t('टोकन, ईमेल व ६ अंकी OTP टाका.', 'Enter the token, email and the 6-digit OTP.'); return; }
+          showTrack(await api('POST', '/api/public/otp/verify', { purpose: 'track', token, email, code }));
+        } else {
+          const mobile = f.mobile.value.trim();
+          if (!token || !/^\d{10}$/.test(mobile)) { err.textContent = t('टोकन व १० अंकी मोबाईल नंबर टाका.', 'Enter the token and 10-digit mobile number.'); return; }
+          showTrack(await api('GET', `/api/public/applications/${encodeURIComponent(token)}?mobile=${encodeURIComponent(mobile)}`));
+        }
       } catch (ex) { err.textContent = ex.message; }
     };
     if (params.get('token') && f.mobile.value) f.requestSubmit();
@@ -488,6 +573,12 @@
       out.innerHTML = `<div class="card" style="text-align:center">${t('तपासत आहे…', 'Checking…')}</div>`;
       try {
         const r = await api('GET', `/api/public/verify?id=${encodeURIComponent(id)}&code=${encodeURIComponent(code)}`);
+        if (r.status === 'pending' || r.status === 'rejected') {
+          out.innerHTML = `<div class="card verify-bad" style="margin-bottom:18px;${r.status === 'pending' ? 'border-color:#d97706;background:#fffbeb' : ''}"><div class="vhead"><span class="big">${r.status === 'pending' ? '⏳' : '❌'}</span><div>
+            <h2 style="margin:0;color:${r.status === 'pending' ? '#b45309' : 'var(--red)'}">${r.status === 'pending' ? t('हे प्रमाणपत्र अजून मंजूर नाही', 'This certificate is not approved yet') : t('हे प्रमाणपत्र नाकारले आहे', 'This certificate was rejected')}</h2>
+            <div class="hint" style="font-size:14px">${esc(r.publicId)} — ${t('हे प्रमाणपत्र सध्या वैध नाही. कृपया ग्रामपंचायत कार्यालयाशी संपर्क साधा.', 'It is not valid at present. Please contact the Gram Panchayat office.')}</div></div></div></div>`;
+          return;
+        }
         const ok = r.status === 'valid';
         const gp = [r.gpVillageMr && 'ग्रामपंचायत ' + r.gpVillageMr, r.gpTalukaMr && 'ता. ' + r.gpTalukaMr, r.gpDistrictMr && 'जि. ' + r.gpDistrictMr].filter(Boolean).join(', ');
         out.innerHTML = `<div class="card ${ok ? 'verify-ok' : 'verify-bad'}" style="margin-bottom:18px">
@@ -503,6 +594,7 @@
             <div>${t('नोंदणी दिनांक', 'Registered on')}</div><div>${fmtDate(r.regDate)}</div>
             <div>${t('खंड / अनुक्रमांक', 'Volume / Serial')}</div><div>${esc(r.volume || '-')} / ${esc(r.serial || '-')}</div>
             <div>${t('नोंदणी कार्यालय', 'Registering office')}</div><div>${esc(gp)}</div>
+            ${r.approvedAt ? `<div>${t('मंजुरी दिनांक', 'Approved on')}</div><div>${fmtDT(r.approvedAt)}</div>` : ''}
           </div>
           <p class="hint" style="margin-bottom:0">${t('पडताळणी वेळ', 'Verified at')}: ${fmtDT(new Date().toISOString())}</p></div>`;
         $('#verifyFormCard').style.display = 'none';

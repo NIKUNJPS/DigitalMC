@@ -43,7 +43,7 @@
   .btn.green{background:var(--green);border-color:var(--green);color:#fff}
   .btn.danger{color:var(--red)}
   .badge{display:inline-block;padding:2px 9px;border-radius:10px;font-size:12px;font-weight:700}
-  .b-submitted{background:#e0e7ff;color:#3730a3}.b-in_review{background:#fef3c7;color:#92400e}.b-approved,.b-completed,.b-valid{background:#dcfce7;color:#166534}.b-rejected,.b-cancelled{background:#fee2e2;color:#991b1b}
+  .b-submitted{background:#e0e7ff;color:#3730a3}.b-in_review,.b-pending{background:#fef3c7;color:#92400e}.b-approved,.b-completed,.b-valid{background:#dcfce7;color:#166534}.b-rejected,.b-cancelled{background:#fee2e2;color:#991b1b}
   dialog{border:0;border-radius:12px;padding:0;width:min(760px,96vw);max-height:92vh}
   dialog::backdrop{background:rgba(15,23,42,.45)}
   .dh{display:flex;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid var(--line);position:sticky;top:0;background:#fff}
@@ -61,6 +61,15 @@
   .toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#111827;color:#fff;padding:9px 16px;border-radius:6px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:50}
   .toast.show{opacity:1}
   .muted{color:var(--muted)}
+  .btn.sm{padding:4px 9px;font-size:12px}
+  .tl{list-style:none;margin:14px 0 0;padding:12px 0 0;border-top:1px solid var(--line)}
+  .tl li{position:relative;padding:0 0 12px 22px;border-left:2px solid var(--line);margin-left:6px}
+  .tl li:last-child{border-left-color:transparent}
+  .tl li::before{content:'';position:absolute;left:-7px;top:3px;width:12px;height:12px;border-radius:50%;background:var(--blue)}
+  .tl li.private::before{background:#94a3b8}
+  .tl small{color:var(--muted)}
+  .alert{background:#fffbeb;border:1px solid #fde68a;border-radius:12px;margin-bottom:16px}
+  .alert .bar{border-bottom-color:#fde68a}
 </style>
 </head>
 <body>
@@ -68,13 +77,14 @@
   <aside>
     <div class="logo"><img src="/assets/favicon.jpg" alt=""><span>ग्रामपंचायत गंगावऱ्हे-सावरगाव<br><small style="font-weight:400;color:#94a3b8">Admin</small></span></div>
     <button data-tab="dash" class="on">📊 डॅशबोर्ड</button>
-    <button data-tab="certs">💍 विवाह प्रमाणपत्रे</button>
+    <button data-tab="certs">💍 विवाह प्रमाणपत्रे <span class="cnt" id="c_certs" hidden title="मंजुरी प्रलंबित / Awaiting approval"></span></button>
     <button data-tab="apps:marriage">📝 विवाह अर्ज <span class="cnt" id="c_marriage" hidden></span></button>
     <button data-tab="apps:birth">📄 जन्म अर्ज <span class="cnt" id="c_birth" hidden></span></button>
     <button data-tab="apps:death">🕊️ मृत्यू अर्ज <span class="cnt" id="c_death" hidden></span></button>
     <button data-tab="apps:residence">🏠 रहिवासी अर्ज <span class="cnt" id="c_residence" hidden></span></button>
     <button data-tab="apps:grievance">⚠️ तक्रारी <span class="cnt" id="c_grievance" hidden></span></button>
     <button data-tab="apps:contact">✉️ संदेश <span class="cnt" id="c_contact" hidden></span></button>
+    <button data-tab="users" id="usersTab" hidden>👥 वापरकर्ते / Users</button>
     <button data-tab="account">⚙️ खाते / Account</button>
     <span class="sp"></span>
     <a href="/" target="_blank">🌐 वेबसाईट पहा</a>
@@ -112,6 +122,33 @@
     name:'नाव', department:'विभाग', details:'तपशील', firstName:'पहिले नाव', lastName:'आडनाव', phone:'फोन', subject:'विषय', message:'संदेश'
   };
 
+  const CSTATUS = { pending:'मंजुरी प्रलंबित / Pending approval', valid:'मंजूर-वैध / Approved', rejected:'नाकारले / Rejected', cancelled:'रद्द / Cancelled' };
+  const EVENT = { submitted:'अर्ज सादर / Application submitted', status:'स्थिती बदल / Status changed', created:'प्रमाणपत्र तयार / Certificate prepared',
+    edited:'प्रमाणपत्रात बदल / Certificate edited', approved:'✅ प्रमाणपत्र मंजूर / Certificate approved', rejected:'❌ प्रमाणपत्र नाकारले / Certificate rejected',
+    cancelled:'⛔ प्रमाणपत्र रद्द / Certificate cancelled', restored:'♻️ पुन्हा वैध / Restored' };
+  let me = { role: 'operator' };
+  const isAdmin = () => me.role === 'admin';
+  function timeline(h){
+    if(!h || !h.length) return '';
+    return `<ul class="tl">${h.map(e => `<li class="${e.public ? '' : 'private'}"><b>${esc(EVENT[e.action] || e.action)}</b>
+      ${e.status && e.action === 'status' ? ` → <span class="badge b-${esc(e.status)}">${esc(STATUS[e.status] || e.status)}</span>` : ''}
+      ${e.note ? `<div>${esc(e.note)}</div>` : ''}<small>${fmtDT(e.at)}${e.by ? ' · ' + esc(e.by) : ''}${e.public ? '' : ' · फक्त कार्यालयासाठी / office only'}</small></li>`).join('')}</ul>`;
+  }
+  // Approve / reject / cancel / restore a certificate. Returns true when done.
+  async function certAction(id, action, label){
+    let note = '';
+    if(action === 'reject' || action === 'cancel'){
+      note = prompt(action === 'reject' ? 'नाकारण्याचे कारण (अर्जदाराला दिसेल) / Reason for rejection (shown to the applicant):'
+                                        : 'रद्द करण्याचे कारण / Reason for cancelling:');
+      if(note === null) return false;
+      if(!note.trim()){ toast('कारण लिहा / Please give a reason'); return false; }
+    } else if(action === 'approve'){
+      if(!confirm(`प्रमाणपत्र ${label || ''} मंजूर करायचे? मंजुरीनंतर QR पडताळणीत "वैध" दिसेल. / Approve this certificate? Its QR will then show it as genuine.`)) return false;
+    }
+    try{ await api('POST', `/api/certificates/${id}/${action}`, { note }); toast('अद्यतनित / Updated ✓'); refreshCounts(); return true; }
+    catch(e){ toast(e.message); return false; }
+  }
+
   let tab = 'dash';
   function go(t){ tab = t; $$('aside [data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === t)); try{ sessionStorage.setItem('admTab', t); }catch(e){} draw(); }
   $$('aside [data-tab]').forEach(b => b.onclick = () => go(b.dataset.tab));
@@ -125,6 +162,8 @@
         const n = s.applications.filter(r => r.type === k && (r.status === 'submitted' || r.status === 'in_review')).reduce((a,r)=>a+r.n,0);
         const el = $('#c_' + k); el.hidden = !n; el.textContent = n;
       });
+      const pc = (s.certificates.find(r => r.status === 'pending') || {}).n || 0;
+      $('#c_certs').hidden = !pc; $('#c_certs').textContent = pc;
       return s;
     }catch(e){ toast(e.message); return null; }
   }
@@ -134,6 +173,7 @@
     if(tab === 'dash') return drawDash(m);
     if(tab === 'certs') return drawCerts(m);
     if(tab === 'account') return drawAccount(m);
+    if(tab === 'users') return isAdmin() ? drawUsers(m) : go('dash');
     if(tab.startsWith('apps:')) return drawApps(m, tab.slice(5));
   }
 
@@ -147,40 +187,69 @@
     m.innerHTML = `<h1>डॅशबोर्ड / Dashboard</h1>
       <div class="cards">
         <div class="stat"><b>${certValid}</b><span>वैध विवाह प्रमाणपत्रे</span></div>
+        <div class="stat"><b style="color:#b45309">${s.pendingCerts.length}</b><span>मंजुरी प्रलंबित प्रमाणपत्रे / Awaiting approval</span></div>
         <div class="stat"><b>${pending}</b><span>प्रलंबित अर्ज / Pending</span></div>
         <div class="stat"><b>${total}</b><span>एकूण अर्ज / Total applications</span></div>
         <div class="stat"><b>${grv}</b><span>तक्रारी / Grievances</span></div>
       </div>
       <div style="display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap"><a class="btn primary" href="/admin/certificate?new=1">+ नवीन विवाह प्रमाणपत्र</a><button class="btn" id="goApps">📝 विवाह अर्ज पहा</button></div>
+      ${s.pendingCerts.length ? `<div class="panel alert"><div class="bar"><b>⏳ मंजुरी प्रलंबित प्रमाणपत्रे / Certificates awaiting approval</b>
+        ${isAdmin() ? '' : '<span class="muted">— प्रशासक मंजूर करतील / an admin will approve</span>'}</div><div class="tw"><table>
+        <thead><tr><th>प्रमाणपत्र ID</th><th>क्र.</th><th>पती</th><th>पत्नी</th><th>तयार</th><th></th></tr></thead><tbody>
+        ${s.pendingCerts.map(c => `<tr><td><b>${esc(c.publicId)}</b></td><td>${esc(c.certNo)}</td><td>${esc(c.hName)}</td><td>${esc(c.wName)}</td><td>${fmtDT(c.createdAt)}</td>
+          <td><a class="btn sm" href="/admin/certificate?id=${c.id}">तपासा / Review</a>
+          ${isAdmin() ? `<button class="btn sm green" data-approve="${c.id}" data-label="${esc(c.publicId)}">✅ मंजूर / Approve</button>
+            <button class="btn sm danger" data-reject="${c.id}">❌ नाकारा</button>` : ''}</td></tr>`).join('')}</tbody></table></div></div>` : ''}
       <div class="panel"><div class="bar"><b>अलीकडील अर्ज / Recent applications</b></div><div class="tw"><table><thead><tr><th>टोकन</th><th>प्रकार</th><th>नाव</th><th>स्थिती</th><th>दिनांक</th></tr></thead>
       <tbody>${s.recent.map(r => `<tr class="click" data-id="${r.id}"><td><b>${esc(r.token)}</b></td><td>${esc(TYPES[r.type]||r.type)}</td><td>${esc(r.name)}</td><td><span class="badge b-${esc(r.status)}">${esc(STATUS[r.status]||r.status)}</span></td><td>${fmtDT(r.created_at)}</td></tr>`).join('')}</tbody></table>
       ${s.recent.length ? '' : '<div class="empty">अद्याप अर्ज नाहीत / No applications yet</div>'}</div></div>`;
     $('#goApps').onclick = () => go('apps:marriage');
+    $$('[data-approve]').forEach(b => b.onclick = async () => { if(await certAction(b.dataset.approve, 'approve', b.dataset.label)) draw(); });
+    $$('[data-reject]').forEach(b => b.onclick = async () => { if(await certAction(b.dataset.reject, 'reject')) draw(); });
     $$('#main tr.click').forEach(tr => tr.onclick = () => openApp(+tr.dataset.id));
   }
 
   // ---------- certificates ----------
   async function drawCerts(m){
     m.innerHTML = `<h1>विवाह प्रमाणपत्रे / Marriage Certificates</h1>
-      <div class="panel"><div class="bar"><input id="q" placeholder="नाव, प्रमाणपत्र क्र., ID किंवा आधार शोधा / Search"><a class="btn primary" href="/admin/certificate?new=1">+ नवीन / New</a></div>
+      <p class="muted" style="margin-top:-8px">नवीन प्रमाणपत्र "मंजुरी प्रलंबित" राहते; प्रशासकाने मंजूर केल्यावरच QR पडताळणीत वैध दिसते. /
+        A new certificate stays "pending" and shows as genuine on QR verification only after an admin approves it.</p>
+      <div class="panel"><div class="bar"><input id="q" placeholder="नाव, प्रमाणपत्र क्र., ID किंवा आधार शोधा / Search">
+        <select id="st"><option value="">सर्व / All</option>${Object.entries(CSTATUS).map(([k,v]) => `<option value="${k}">${v}</option>`).join('')}</select>
+        <a class="btn primary" href="/admin/certificate?new=1">+ नवीन / New</a></div>
       <div class="tw" id="list"></div></div>`;
+    try{ const st = sessionStorage.getItem('certSt'); if(st != null) $('#st').value = st; }catch(e){}
     let timer; $('#q').oninput = () => { clearTimeout(timer); timer = setTimeout(load, 250); };
+    $('#st').onchange = () => { try{ sessionStorage.setItem('certSt', $('#st').value); }catch(e){} load(); };
     async function load(){
-      const q = $('#q').value.trim();
+      const q = $('#q').value.trim(), st = $('#st').value;
       let rows = [];
-      try{ rows = await api('GET','/api/certificates' + (q ? '?q=' + encodeURIComponent(q) : '')); }catch(e){ toast(e.message); }
+      try{ rows = await api('GET','/api/certificates?status=' + st + (q ? '&q=' + encodeURIComponent(q) : '')); }catch(e){ toast(e.message); }
       if(q !== $('#q').value.trim()) return;
+      const adm = isAdmin();
+      const actions = r => {
+        const b = [];
+        if(adm && (r.status === 'pending' || r.status === 'rejected')) b.push(`<button class="btn sm green" data-act="approve" data-id="${r.id}" data-label="${esc(r.publicId)}">✅ मंजूर / Approve</button>`);
+        if(adm && r.status === 'pending') b.push(`<button class="btn sm danger" data-act="reject" data-id="${r.id}">❌ नाकारा</button>`);
+        if(adm && r.status === 'valid') b.push(`<button class="btn sm danger" data-act="cancel" data-id="${r.id}">रद्द करा</button>`);
+        if(adm && r.status === 'cancelled') b.push(`<button class="btn sm" data-act="restore" data-id="${r.id}">पुन्हा वैध</button>`);
+        return b.join(' ');
+      };
       $('#list').innerHTML = rows.length ? `<table><thead><tr><th>प्रमाणपत्र ID</th><th>क्र.</th><th>पती</th><th>पत्नी</th><th>विवाह</th><th>नोंदणी</th><th>स्थिती</th><th></th></tr></thead><tbody>
         ${rows.map(r => `<tr><td><b>${esc(r.publicId)}</b></td><td>${esc(r.certNo)}</td><td>${esc(r.hNameMr||r.hNameEn)}</td><td>${esc(r.wNameMr||r.wNameEn)}</td><td>${fmtDate(r.marDate)}</td><td>${fmtDate(r.regDate)}</td>
-          <td><span class="badge b-${esc(r.status)}">${r.status === 'valid' ? 'वैध / Valid' : 'रद्द / Cancelled'}</span></td>
-          <td><a class="btn" href="/admin/certificate?id=${r.id}">उघडा / प्रिंट</a> <button class="btn" data-verify="${r.id}">🔗 पडताळणी</button>
-            <button class="btn ${r.status === 'valid' ? 'danger' : ''}" data-toggle="${r.id}" data-st="${r.status}">${r.status === 'valid' ? 'रद्द करा' : 'पुन्हा वैध'}</button></td></tr>`).join('')}</tbody></table>`
+          <td><span class="badge b-${esc(r.status)}">${esc(CSTATUS[r.status] || r.status)}</span>${r.approvedAt ? `<br><small class="muted">${fmtDT(r.approvedAt)}</small>` : ''}</td>
+          <td><a class="btn sm" href="/admin/certificate?id=${r.id}">उघडा / प्रिंट</a> <button class="btn sm" data-hist="${r.id}" data-label="${esc(r.publicId)}">🕓 इतिहास</button>
+            <button class="btn sm" data-verify="${r.id}">🔗 पडताळणी</button> ${actions(r)}</td></tr>`).join('')}</tbody></table>`
         : '<div class="empty">प्रमाणपत्रे नाहीत / No certificates</div>';
       $$('[data-verify]').forEach(b => b.onclick = async () => { try{ const c = await api('GET','/api/certificates/' + b.dataset.verify); window.open(c.verifyUrl, '_blank', 'noopener'); }catch(e){ toast(e.message); } });
-      $$('[data-toggle]').forEach(b => b.onclick = async () => {
-        const cancel = b.dataset.st === 'valid';
-        if(cancel && !confirm('हे प्रमाणपत्र रद्द करायचे? QR स्कॅन केल्यावर "रद्द" दिसेल. / Cancel this certificate? Scanning its QR will show it as cancelled.')) return;
-        try{ await api('PATCH','/api/certificates/' + b.dataset.toggle + '/status', { status: cancel ? 'cancelled' : 'valid' }); toast('अद्यतनित / Updated'); load(); }catch(e){ toast(e.message); }
+      $$('[data-act]').forEach(b => b.onclick = async () => { if(await certAction(b.dataset.id, b.dataset.act, b.dataset.label)) load(); });
+      $$('[data-hist]').forEach(b => b.onclick = async () => {
+        try{
+          const h = await api('GET', '/api/certificates/' + b.dataset.hist + '/history');
+          $('#dTitle').textContent = 'इतिहास / History — ' + b.dataset.label;
+          $('#dBody').innerHTML = h.length ? timeline(h) : '<div class="empty">नोंद नाही / No history yet</div>';
+          $('#dlg').showModal();
+        }catch(e){ toast(e.message); }
       });
     }
     load();
@@ -213,18 +282,20 @@
     const rows = Object.entries(a.data).map(([k,v]) => /Photo$/.test(k)
       ? `<div>${esc(LABELS[k]||k)}</div><div><img src="${esc(v)}" alt=""></div>`
       : `<div>${esc(LABELS[k]||k)}</div><div>${/(dob|Dob|Date|dod)$/.test(k) || k === 'dob' || k === 'dod' ? fmtDate(v) : esc(v).replace(/\n/g,'<br>')}</div>`).join('');
-    $('#dBody').innerHTML = `<div class="kv"><div>सादर दिनांक</div><div>${fmtDT(a.created_at)}</div>${rows}</div>
+    $('#dBody').innerHTML = `<div class="kv"><div>सादर दिनांक</div><div>${fmtDT(a.created_at)}</div>${rows}
+        ${a.data.email ? `<div>ईमेल पडताळणी</div><div>${a.data.emailVerified ? '✅ OTP ने पडताळले / verified by OTP' : '—'}</div>` : ''}</div>
       <div class="act"><div><label>स्थिती / Status</label><select id="aSt">${Object.entries(STATUS).map(([k,v]) => `<option value="${k}" ${k===a.status?'selected':''}>${v}</option>`).join('')}</select></div>
         <div><label>टीप (नागरिकाला दिसेल) / Note shown to citizen</label><textarea id="aNote" maxlength="1000">${esc(a.admin_note||'')}</textarea></div></div>
       <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap">
-        <button class="btn danger" id="aDel">हटवा</button><span style="flex:1"></span>
+        ${isAdmin() ? '<button class="btn danger" id="aDel">हटवा</button>' : ''}<span style="flex:1"></span>
         ${a.type === 'marriage' ? (a.certificate_id ? `<a class="btn" href="/admin/certificate?id=${a.certificate_id}">💍 प्रमाणपत्र उघडा</a>` : `<a class="btn green" href="/admin/certificate?app=${a.id}">💍 प्रमाणपत्र तयार करा</a>`) : ''}
-        <button class="btn primary" id="aSave">जतन / Save</button></div>`;
+        <button class="btn primary" id="aSave">जतन / Save</button></div>
+      <h3 style="margin:18px 0 0;font-size:15px">इतिहास / History</h3>${timeline(a.history) || '<p class="muted">—</p>'}`;
     $('#aSave').onclick = async () => {
       try{ await api('PATCH','/api/applications/' + a.id, { status: $('#aSt').value, note: $('#aNote').value }); toast('जतन झाले / Saved'); $('#dlg').close(); refreshCounts(); after ? after() : draw(); }
       catch(e){ toast(e.message); }
     };
-    $('#aDel').onclick = async () => {
+    if($('#aDel')) $('#aDel').onclick = async () => {
       if(!confirm(`अर्ज ${a.token} कायमचा हटवायचा? / Delete permanently? This cannot be undone.`)) return;
       try{ await api('DELETE','/api/applications/' + a.id); toast('हटवले / Deleted'); $('#dlg').close(); refreshCounts(); after ? after() : draw(); }catch(e){ toast(e.message); }
     };
@@ -233,8 +304,10 @@
 
   // ---------- account ----------
   async function drawAccount(m, forced){
-    const me = await api('GET','/api/me');
+    me = await api('GET','/api/me');
     m.innerHTML = `<h1>खाते / Account</h1>
+      <p>भूमिका / Role: <b>${me.role === 'admin' ? 'प्रशासक / Admin (मंजुरी देऊ शकतो / can approve)' : 'ऑपरेटर / Operator (माहिती भरतो / data entry)'}</b>
+        · ईमेल / Email: <b>${me.emailEnabled ? '✅ चालू / on' : '⚪ बंद / off (SMTP set नाही)'}</b></p>
       ${forced || me.mustChange ? '<p style="background:#fffbeb;border:1px solid #fde68a;padding:10px 12px;border-radius:8px;max-width:420px">सुरक्षेसाठी डिफॉल्ट लॉगिन (Admin / Admin@123) आत्ताच बदला. / Change the default login now.</p>' : ''}
       <div class="panel" style="padding:18px;max-width:460px"><form class="f" id="af" autocomplete="off">
         <div><label>नवीन वापरकर्ता नाव / New username</label><input id="aUser" value="${esc(me.username)}" required></div>
@@ -251,9 +324,48 @@
     };
   }
 
+  // ---------- users (admin only) ----------
+  async function drawUsers(m){
+    let users = [];
+    try{ users = await api('GET','/api/users'); }catch(e){ return toast(e.message); }
+    m.innerHTML = `<h1>वापरकर्ते / Users</h1>
+      <p class="muted" style="margin-top:-8px"><b>प्रशासक / Admin</b>: प्रमाणपत्र मंजूर/नाकारणे/रद्द करणे, वापरकर्ते व्यवस्थापन. <b>ऑपरेटर / Operator</b>: अर्ज व प्रमाणपत्र माहिती भरणे (मंजुरी नाही).</p>
+      <div class="panel" style="margin-bottom:16px"><div class="tw"><table><thead><tr><th>नाव / Username</th><th>भूमिका / Role</th><th>तयार</th><th></th></tr></thead><tbody>
+      ${users.map(u => `<tr><td><b>${esc(u.username)}</b>${u.me ? ' <span class="muted">(तुम्ही / you)</span>' : ''}${u.mustChange ? ' <span class="muted">· पासवर्ड बदल बाकी</span>' : ''}</td>
+        <td>${u.me ? esc(u.role) : `<select data-role="${u.id}"><option value="operator" ${u.role==='operator'?'selected':''}>ऑपरेटर / Operator</option><option value="admin" ${u.role==='admin'?'selected':''}>प्रशासक / Admin</option></select>`}</td>
+        <td>${fmtDT(u.createdAt)}</td>
+        <td>${u.me ? '' : `<button class="btn sm" data-pw="${u.id}" data-name="${esc(u.username)}">🔑 पासवर्ड रीसेट</button> <button class="btn sm danger" data-del="${u.id}" data-name="${esc(u.username)}">हटवा</button>`}</td></tr>`).join('')}
+      </tbody></table></div></div>
+      <div class="panel" style="padding:18px;max-width:460px"><form class="f" id="uf" autocomplete="off">
+        <b>+ नवीन वापरकर्ता / New user</b>
+        <div><label>वापरकर्ता नाव / Username</label><input id="uName" required></div>
+        <div><label>तात्पुरता पासवर्ड (किमान ८) / Temporary password</label><input id="uPass" type="password" autocomplete="new-password" minlength="8" required></div>
+        <div><label>भूमिका / Role</label><select id="uRole" style="width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:6px;font:inherit"><option value="operator">ऑपरेटर / Operator</option><option value="admin">प्रशासक / Admin</option></select></div>
+        <div class="err" id="uErr"></div><div><button class="btn primary" type="submit">जोडा / Add</button></div>
+        <div class="muted">पहिल्या लॉगिनवर त्यांना पासवर्ड बदलावा लागेल. / They must change the password at first sign-in.</div></form></div>`;
+    $$('[data-role]').forEach(sel => sel.onchange = async () => {
+      try{ await api('PATCH','/api/users/' + sel.dataset.role, { role: sel.value }); toast('भूमिका बदलली / Role updated'); }catch(e){ toast(e.message); drawUsers(m); }
+    });
+    $$('[data-pw]').forEach(b => b.onclick = async () => {
+      const pw = prompt(`${b.dataset.name} साठी नवीन तात्पुरता पासवर्ड (किमान ८) / New temporary password (min 8):`);
+      if(!pw) return;
+      try{ await api('PATCH','/api/users/' + b.dataset.pw, { password: pw }); toast('पासवर्ड बदलला / Password reset'); drawUsers(m); }catch(e){ toast(e.message); }
+    });
+    $$('[data-del]').forEach(b => b.onclick = async () => {
+      if(!confirm(`${b.dataset.name} हटवायचा? / Delete this user?`)) return;
+      try{ await api('DELETE','/api/users/' + b.dataset.del); toast('हटवले / Deleted'); drawUsers(m); }catch(e){ toast(e.message); }
+    });
+    $('#uf').onsubmit = async e => {
+      e.preventDefault();
+      try{ await api('POST','/api/users', { username: $('#uName').value.trim(), password: $('#uPass').value, role: $('#uRole').value }); toast('जोडले / Added ✓'); drawUsers(m); }
+      catch(err){ $('#uErr').textContent = err.message; }
+    };
+  }
+
   (async () => {
     try{
-      const me = await api('GET','/api/me');
+      me = await api('GET','/api/me');
+      $('#usersTab').hidden = !isAdmin();
       if(me.mustChange){ go('account'); return; }
       let t = 'dash'; try{ t = sessionStorage.getItem('admTab') || 'dash'; }catch(e){}
       go(t); refreshCounts();

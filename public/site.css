@@ -177,3 +177,17 @@ footer .bottom{border-top:1px solid rgba(255,255,255,.1);text-align:center;paddi
 .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#0f172a;color:#fff;padding:10px 18px;border-radius:8px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:99}
 .toast.show{opacity:1}
 @media print{.topbar,.nav,footer,.brand,.noprint{display:none!important}.hero{padding:20px;background:none;color:#000}.sheet{margin:0}}
+
+/* Email OTP, track tabs, progress history */
+[hidden]{display:none!important}
+.otp-row{display:flex;gap:8px;align-items:center}
+.otp-row input{flex:1;min-width:0}
+.otp-row + .otp-row{margin-top:8px}
+.tabs{display:flex;gap:6px;margin-bottom:14px;border-bottom:1px solid var(--line)}
+.tabs button{background:none;border:0;border-bottom:3px solid transparent;padding:8px 12px;font:inherit;font-weight:600;color:var(--muted);cursor:pointer}
+.tabs button.on{color:var(--ink);border-bottom-color:var(--blue, #1d4ed8)}
+.tl{list-style:none;margin:6px 0 0;padding:0}
+.tl li{position:relative;padding:0 0 14px 22px;border-left:2px solid var(--line);margin-left:6px;font-size:14px}
+.tl li:last-child{border-left-color:transparent;padding-bottom:0}
+.tl li::before{content:"";position:absolute;left:-7px;top:3px;width:12px;height:12px;border-radius:50%;background:var(--green, #15803d)}
+.tl small{color:var(--muted)}

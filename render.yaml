@@ -19,3 +19,14 @@ services:
         generateValue: true
       - key: PUBLIC_BASE_URL    # optional: your custom domain, used inside QR codes
         sync: false
+      # Optional email (OTP + status updates). Leave empty to switch email off.
+      - key: SMTP_HOST          # e.g. smtp-relay.brevo.com or smtp.gmail.com
+        sync: false
+      - key: SMTP_PORT          # 587 normally; 2525 (Brevo) if the host blocks 587
+        sync: false
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS          # SMTP key / Gmail app password — never commit it
+        sync: false
+      - key: MAIL_FROM          # e.g. "Gram Panchayat Gangavarhe <nsk.gangavarhe@gmail.com>"
+        sync: false

@@ -91,13 +91,18 @@
   .c-ids{font-size:6.5pt;line-height:1.3;margin-top:1mm;white-space:nowrap}
   .c-cancel{position:absolute;top:40%;left:50%;transform:translate(-50%,-50%) rotate(-25deg);font-size:46pt;font-weight:700;color:rgba(185,28,28,.35);border:6px solid rgba(185,28,28,.35);padding:2mm 8mm;pointer-events:none}
   .cert-inner{position:relative}
+  .c-cancel.draft{color:rgba(180,83,9,.30);border-color:rgba(180,83,9,.30);font-size:34pt;text-align:center;line-height:1.15}
+  .stbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:9px 16px;font-size:13px;border-bottom:1px solid var(--line)}
+  .stbar.pending{background:#fffbeb;color:#92400e}.stbar.valid{background:#f0fdf4;color:#166534}
+  .stbar.rejected,.stbar.cancelled{background:#fef2f2;color:#991b1b}.stbar.new{background:#f8fafc;color:#475569}
+  .stbar b{font-size:14px}.stbar .sp{flex:1}
   .c-sign{text-align:center}
   .c-sign .space{height:14mm}
 
   @media print{
     @page{size:A4;margin:0}
     body{background:#fff}
-    header,.form,.toast,dialog,.no-print{display:none!important}
+    header,.form,.toast,dialog,.no-print,.stbar{display:none!important}
     main{display:block;padding:0}
     .panel{border:0;border-radius:0}
     .preview-wrap{padding:0;overflow:visible}
@@ -119,6 +124,7 @@
   <button class="btn" id="btnAccount" title="Change username / password">👤 <span id="who"></span></button>
   <button class="btn" id="btnLogout">बाहेर / Logout</button>
 </header>
+<div class="stbar new" id="stbar"></div>
 
 <main>
   <!-- ===== FORM ===== -->
@@ -403,9 +409,16 @@
     } else {
       img.removeAttribute('src'); qrFor = null; img.style.display = 'none'; ph.style.display = ''; ids.textContent = '';
     }
+    // Watermark: cancelled, or not (yet) approved, so an unapproved printout can't pass as genuine.
     let stamp = $('#cancelStamp');
-    if(editingId && meta.status === 'cancelled'){
-      if(!stamp){ stamp = document.createElement('div'); stamp.id = 'cancelStamp'; stamp.className = 'c-cancel'; stamp.textContent = 'रद्द / CANCELLED'; $('.cert-inner').appendChild(stamp); }
+    const mark = !editingId ? 'मसुदा / DRAFT'
+      : meta.status === 'cancelled' ? 'रद्द / CANCELLED'
+      : meta.status === 'rejected' ? 'नाकारले / REJECTED'
+      : meta.status === 'pending' ? 'मंजूर नाही|NOT APPROVED' : '';
+    if(mark){
+      if(!stamp){ stamp = document.createElement('div'); stamp.id = 'cancelStamp'; $('.cert-inner').appendChild(stamp); }
+      stamp.className = 'c-cancel' + (meta.status === 'cancelled' ? '' : ' draft');
+      stamp.innerHTML = mark.split('|').map(escH).join('<br>');
     } else if(stamp) stamp.remove();
   }
   function gpLine(p0, v, p1, t, p2, d, end){
@@ -503,6 +516,7 @@
   // Print only once the certificate's own QR image has loaded.
   $('#btnPrint').onclick = async () => {
     if(!(await save())) return;
+    if(meta.status !== 'valid' && !confirm('हे प्रमाणपत्र अजून मंजूर नाही — प्रिंटवर "मंजूर नाही" छाप येईल. पुढे? / Not approved yet — the print will carry a NOT APPROVED mark. Continue?')) return;
     const img = $('#cQr');
     const go = () => setTimeout(() => window.print(), 80);
     if(img.complete && img.naturalWidth) go();
@@ -516,7 +530,45 @@
 
   let applicationId = null;          // set when creating a certificate from a citizen application
   let meta = {};                     // publicId / verifyCode / status of the saved certificate
-  function setMeta(rec){ meta = { publicId: rec.publicId || '', verifyCode: rec.verifyCode || '', status: rec.status || 'valid' }; }
+  function setMeta(rec){ meta = { publicId: rec.publicId || '', verifyCode: rec.verifyCode || '', status: rec.status || 'pending',
+    approvedAt: rec.approvedAt || null, approvedBy: rec.approvedBy || '', statusNote: rec.statusNote || '' }; drawStatus(); }
+  let role = 'operator';
+  const fmtDT = iso => iso ? new Date(iso).toLocaleString('en-IN', {day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}) : '';
+  const escH = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  // Status bar above the editor: where this certificate is in the approval process.
+  function drawStatus(){
+    const bar = $('#stbar'); if(!bar) return;
+    const st = editingId ? meta.status : 'new';
+    const adm = role === 'admin';
+    const txt = {
+      new: '📝 नवीन प्रमाणपत्र — जतन केल्यावर ते प्रशासकाच्या मंजुरीसाठी जाईल. / New certificate — once saved it goes to an admin for approval.',
+      pending: '⏳ <b>मंजुरी प्रलंबित / Awaiting approval</b> — मंजुरीपर्यंत QR पडताळणीत "वैध" दिसणार नाही व प्रिंटवर "मंजूर नाही" छाप येईल.',
+      valid: `✅ <b>मंजूर / Approved</b> ${meta.approvedAt ? '— ' + fmtDT(meta.approvedAt) : ''}${meta.approvedBy ? ' · ' + escH(meta.approvedBy) : ''} · बदल केल्यास पुन्हा मंजुरी लागेल / editing sends it back for approval`,
+      rejected: `❌ <b>नाकारले / Rejected</b>${meta.statusNote ? ' — ' + escH(meta.statusNote) : ''} · दुरुस्त करून जतन करा / fix and save to resubmit`,
+      cancelled: `⛔ <b>रद्द / Cancelled</b>${meta.statusNote ? ' — ' + escH(meta.statusNote) : ''}`
+    }[st] || '';
+    const btns = [];
+    if(adm && (st === 'pending' || st === 'rejected')) btns.push('<button class="btn ok" data-cact="approve">✅ मंजूर करा / Approve</button>');
+    if(adm && st === 'pending') btns.push('<button class="btn danger" data-cact="reject">❌ नाकारा / Reject</button>');
+    if(adm && st === 'valid') btns.push('<button class="btn danger" data-cact="cancel">रद्द करा / Cancel</button>');
+    if(adm && st === 'cancelled') btns.push('<button class="btn" data-cact="restore">पुन्हा वैध / Restore</button>');
+    if(!adm && st === 'pending') btns.push('<span>प्रशासक मंजूर करतील / An admin will approve</span>');
+    bar.className = 'stbar ' + st;
+    bar.innerHTML = `<span>${txt}</span><span class="sp"></span>${btns.join(' ')}`;
+    $$('#stbar [data-cact]').forEach(b => b.onclick = () => certAction(b.dataset.cact));
+  }
+  async function certAction(action){
+    if(!editingId) return;
+    if(snapshot() !== savedSnapshot){ if(!confirm('आधी बदल जतन करायचे? / Save your changes first?')) return; if(!(await save())) return; }
+    let note = '';
+    if(action === 'reject' || action === 'cancel'){
+      note = prompt(action === 'reject' ? 'नाकारण्याचे कारण (अर्जदाराला दिसेल) / Reason (shown to the applicant):' : 'रद्द करण्याचे कारण / Reason for cancelling:');
+      if(note === null) return;
+      if(!note.trim()) return toast('कारण लिहा / Please give a reason');
+    } else if(action === 'approve' && !confirm('हे प्रमाणपत्र तपासले आहे व मंजूर करायचे? / Checked and approve this certificate?')) return;
+    try{ const rec = await api('POST', `/api/certificates/${editingId}/${action}`, { note }); setMeta(rec); render(); toast('अद्यतनित / Updated ✓'); }
+    catch(e){ toast(e.message); }
+  }
   async function openCert(id){
     const full = await api('GET', '/api/certificates/' + id);
     data = {...OFFICE_DEFAULTS, ...full, emblem: office.emblem};
@@ -601,6 +653,7 @@
     try{
       const me = await api('GET','/api/me');
       $('#who').textContent = me.username;
+      role = me.role || 'operator';
       office = {...OFFICE_DEFAULTS, ...(await api('GET','/api/settings'))};
       if(!office.regTitleMr) office.regTitleMr = OFFICE_DEFAULTS.regTitleMr;
       if(!office.regTitleEn) office.regTitleEn = OFFICE_DEFAULTS.regTitleEn;

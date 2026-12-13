@@ -898,7 +898,7 @@ app.use(express.static(PUB, { index: false, maxAge: IS_PROD ? '1d' : 0 }));
 
 // Every other path is a page of the public site (client-side router in site.js).
 const SITE_ROUTES = ['/', '/home', '/admin-committee', '/smart-village', '/citizen-portal', '/schemes', '/rti', '/grievance',
-  '/activity', '/aboutus', '/contact', '/track', '/marriagecertificate', '/marriage-certificate', '/marriage-apply',
+  '/activity', '/aboutus', '/contact', '/education', '/gallery', '/track', '/marriagecertificate', '/marriage-certificate', '/marriage-apply',
   '/birth-certificate', '/birth-apply', '/death-certificate', '/death-apply', '/residence-certificate', '/residence-apply'];
 app.get(SITE_ROUTES, (req, res) => { res.setHeader('Cache-Control', 'no-cache'); res.sendFile(path.join(PUB, 'site.html')); });
 app.use((req, res) => res.status(404).sendFile(path.join(PUB, 'site.html')));

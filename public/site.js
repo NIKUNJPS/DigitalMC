@@ -133,50 +133,129 @@
   };
 
   // ======================= LAYOUT HELPERS =======================
-  const hero = (title, sub, chip, small) => `<div class="hero${small ? ' sm' : ''}">${chip ? `<span class="chip">${chip}</span>` : ''}<h1>${title}</h1>${sub ? `<p>${sub}</p>` : ''}</div>`;
-  const sheet = html => `<div class="sheet"><div class="container">${html}</div></div>`;
-  const page = (title, sub, body, chip) => hero(title, sub, chip, true) + sheet(body);
+  // Main tabs (same order in the nav, the footer and the home page quick links).
+  // [route, Marathi, English, icon, Marathi description, English description, banner image]
+  const TABS = [
+    ['/', 'मुख्यपृष्ठ', 'Home'],
+    ['/aboutus', 'गावाविषयी', 'About Village', '🏡', 'गावाचा इतिहास, लोकसंख्या व स्मार्ट व्हिलेज', 'History, population & smart village', 'wt.webp'],
+    ['/admin-committee', 'प्रशासन', 'Administration', '🏛️', 'पदाधिकारी, सदस्य व कर्मचारी', 'Office bearers, members & staff', 'meeting.webp'],
+    ['/education', 'शिक्षण', 'Education', '🎓', 'शाळा व अंगणवाडी माहिती', 'Schools & anganwadi', 'gangavarhe-school1.webp'],
+    ['/schemes', 'योजना', 'Schemes', '📋', 'शासकीय योजनांची माहिती', 'Government schemes', ''],
+    ['/activity', 'उपक्रम', 'Initiatives', '🌱', 'विकास कामे व कार्यक्रम', 'Development works & events', 'activity.webp'],
+    ['/gallery', 'गॅलरी', 'Gallery', '🖼️', 'गावातील उपक्रमांचे फोटो', 'Photos of village activities', 'independce-day.webp'],
+    ['/citizen-portal', 'सेवा', 'Services', '💻', 'प्रमाणपत्रे, अर्ज, स्थिती व पडताळणी', 'Certificates, applications, tracking', ''],
+    ['/rti', 'माहितीचा अधिकार', 'RTI', '📑', 'माहितीचा अधिकार अर्ज व आकडेवारी', 'Right to Information', '']
+  ];
+  // Pages that are not tabs themselves light up the tab they belong to.
+  const tabOf = p => /certificate|apply|track|grievance|citizen-portal/.test(p) ? '/citizen-portal'
+    : p === '/smart-village' ? '/aboutus' : TABS.some(x => x[0] === p) ? p : '';
+  let curPath = '/';
+  // Inner page: blue banner with breadcrumbs, then the content sheet.
+  const page = (title, sub, body) => {
+    const tab = TABS.find(x => x[0] === tabOf(curPath));
+    const bg = tab && tab[6] ? ` style="background-image:url('${A(tab[6])}')"` : '';
+    const crumbs = [`<a href="/" data-link>${t('मुख्यपृष्ठ', 'Home')}</a>`];
+    if (tab && tab[0] !== '/') crumbs.push(tab[0] === curPath ? `<span>${t(tab[1], tab[2])}</span>` : `<a href="${tab[0]}" data-link>${t(tab[1], tab[2])}</a>`);
+    if (!tab || tab[0] !== curPath) crumbs.push(`<span>${title}</span>`);
+    return `<section class="page-hero${bg ? '' : ' plain'}"${bg}><div class="page-hero-shade"></div><div class="container page-hero-in">
+        <nav class="crumbs" aria-label="Breadcrumb">${crumbs.join('<span>›</span>')}</nav>
+        <h1>${title}</h1>${sub ? `<p>${sub}</p>` : ''}</div></section>
+      <div class="sheet"><div class="container">${body}</div></div>`;
+  };
+  const head = (h, sub) => `<div class="section-head"><h2>${h}</h2>${sub ? `<p>${sub}</p>` : ''}</div>`;
+  const more = (href, label) => `<div class="more"><a href="${href}" data-link class="btn btn-navy">${label || t('सर्व पहा →', 'View all →')}</a></div>`;
+  const YASHOGATHA = `<ol style="padding-left:20px;margin:0"><li>ग्रामसेवक नाव:- श्री. प्रविण बंडू कांकरे</li><li>जन्म तारीख:- 05/04/1990</li><li>शिक्षण:- बी.एस्सी., एम.ए.</li><li>सेवा रुजू दिनांक:- 07/03/2013</li></ol>`;
+  const GALLERY = [
+    ['activity.webp', 'पर्यावरण उपक्रम — वृक्षलागवड', 'Environment — tree plantation'], ['activity1.webp', 'पर्यावरण उपक्रम', 'Environment drive'],
+    ['independce-day.webp', 'स्वातंत्र्यदिन ध्वजवंदन', 'Independence Day flag hoisting'], ['independce-day1.webp', 'स्वातंत्र्यदिन सोहळा', 'Independence Day'],
+    ['meeting.webp', 'शासकीय बैठक', 'Government meeting'], ['gangavarhe-school1.webp', 'सर्वज्ञ माध्यमिक विद्यालय', 'Secondary school'],
+    ['gangavarhe-school2.webp', 'जिल्हा परिषद प्राथमिक शाळा', 'ZP primary school'], ['gangavarhe-anganwadi.webp', 'अंगणवाडी', 'Anganwadi'],
+    ['wt.webp', 'जलशुद्धीकरण व पाण्याची टाकी', 'Water purification & tank'], ['bt.webp', 'वैयक्तिक शौचालय बांधकाम', 'Household toilets'],
+    ['vs.webp', 'दशक्रिया विधी शेड', 'Community shed'], ['sp.webp', 'सौर पोल', 'Solar street lights'],
+    ['ps.webp', 'प्राथमिक शाळा सुविधा', 'Primary school facilities'], ['mf.webp', 'डास मुक्ती प्रतिबंध', 'Mosquito control'],
+    ['yashogatha.webp', 'यशोगाथा', 'Success story']
+  ];
+  const galleryHtml = list => `<div class="gallery">${list.map(([img, mr, en], i) =>
+    `<button type="button" data-lb="${i}"><img src="${A(img)}" alt="${esc(t(mr, en))}" loading="lazy"><figcaption>${esc(t(mr, en))}</figcaption></button>`).join('')}</div>`;
+  const worksHtml = list => `<div class="works">${list.map(([img, h, p]) =>
+    `<article class="work"><div class="work-img"><img src="${A(img)}" alt="${esc(h)}" loading="lazy"><span>${t('ग्रामपंचायत', 'Gram Panchayat')}</span></div><div class="work-body"><h3>${h}</h3><p>${p}</p></div></article>`).join('')}</div>`;
+  const leadersHtml = list => `<div class="leaders">${list.map(([img, n, r]) =>
+    `<div class="leader"><div class="leader-photo"><img src="${A(img)}" alt="${esc(n)}" loading="lazy"></div><div class="leader-body"><h3>${n}</h3><span>${r}</span></div></div>`).join('')}</div>`;
 
   // ======================= PAGES =======================
   const pages = {};
 
-  pages['/'] = () => hero('ग्राम पंचायत गंगावऱ्हे-सावरगाव', t('स्वागत स्थान', 'Welcome'), t('ता. जि. नाशिक · स्थापना ११ जून १९६६', 'Nashik · Est. 11 June 1966')) + sheet(`
-    <section class="block"><h2 class="title">${t('माननीय मंत्री व पदाधिकारी', 'Hon. Ministers')}</h2>
-      <div class="grid g4">${MINISTERS.map(([img, n, r]) => `<div class="card person"><img src="${A(img)}" alt="${esc(n)}" loading="lazy"><h3>${n}</h3><p>${r}</p></div>`).join('')}</div></section>
-    <section class="block" style="padding-top:0"><h2 class="title">${t('ग्रामपंचायत पदाधिकारी', 'Gram Panchayat Office Bearers')}</h2>
-      <div class="grid g3">${OFFICIALS.map(([img, n, r]) => `<div class="card person"><img src="${A(img)}" alt="${esc(n)}" loading="lazy"><h3>${n}</h3><p>${r}</p></div>`).join('')}</div></section>
-    <section class="block" style="padding-top:0"><h2 class="title">${t('दृष्टीक्षेपात लोकसंख्या', 'Population at a glance')}</h2>
-      <div class="grid g4">${[['5,735', 'एकूण लोकसंख्या', 'Total population'], ['4,332', 'निवडणूक लोकसंख्या', 'Voters'], ['1,403', 'अनुसूचित लोकसंख्या', 'Scheduled population'], ['2,493', 'इतर लोकसंख्या', 'Others']]
-        .map(([n, m, e]) => `<div class="card stat"><b>${n}</b><span>${t(m, e)}</span></div>`).join('')}</div></section>
-    <section class="block" style="padding-top:0"><h2 class="title">${t('ऑनलाइन सेवा', 'Online Services')}<small>${t('सर्व प्रमाणपत्रे आणि सेवा एका ठिकाणी - ऑनलाइन अर्ज, ट्रॅकिंग आणि पडताळणी', 'All certificates and services in one place — apply, track and verify online')}</small></h2>
-      ${serviceCards()}</section>
-    <section class="block" style="padding-top:0"><h2 class="title">${t('आमची यशोगाथा', 'Our Success Story')}</h2>
-      <div class="grid g2">
-        <div class="card"><h3 style="margin-top:0">आदर्श ग्रामसेवक पुरस्कार सन २०२३ - २०२४ सेवा विशेष कामगिरी</h3>
-          <ol style="padding-left:20px;margin:0"><li>ग्रामसेवक नाव:- श्री. प्रविण बंडू कांकरे</li><li>जन्म तारीख:- 05/04/1990</li><li>शिक्षण:- बी.एस्सी., एम.ए.</li><li>सेवा रुजू दिनांक:- 07/03/2013</li></ol></div>
-        <div class="grid" style="grid-template-columns:1fr 1fr;gap:12px"><img src="${A('yashogatha.webp')}" alt="" loading="lazy" style="border-radius:12px;height:100%;object-fit:cover"><img src="${A('yashogatha1.webp')}" alt="" loading="lazy" style="border-radius:12px;height:100%;object-fit:cover"></div>
+  const SLIDES = ['activity.webp', 'independce-day.webp', 'meeting.webp', 'gangavarhe-school1.webp'];
+  const NEWS = [
+    ['💍 विवाह नोंदणी आता ऑनलाइन — QR पडताळणीसह प्रमाणपत्र', '💍 Marriage registration is now online — certificates with QR verification'],
+    ['🔎 अर्जाची स्थिती टोकन नंबरने ऑनलाइन तपासा', '🔎 Track your application online with your token number'],
+    ['🌳 रौप्य महोत्सवी वर्षात २५,००० झाडांची लागवड', '🌳 25,000 trees planted in the silver jubilee year'],
+    ['🇮🇳 स्वातंत्र्यदिनानिमित्त ग्रामपंचायतीत ध्वजवंदन सोहळा', '🇮🇳 Flag hoisting at the Gram Panchayat on Independence Day'],
+    ['🚰 जलशुद्धीकरण व पाण्याची टाकी — गावात पाणीपुरवठा सुधारणा', '🚰 Water purification plant & tank — better water supply'],
+    ['☀️ सौर पोल — ऊर्जा बचत व प्रकाश व्यवस्था', '☀️ Solar street lights — energy saving'],
+    ['⚠️ तक्रार ऑनलाइन नोंदवा — ३ ते ७ दिवसांत कार्यवाही', '⚠️ Register grievances online — action in 3–7 days']
+  ];
+  pages['/'] = () => {
+    const news = NEWS.map(([m, e]) => `<span>${esc(t(m, e))}</span>`).join('');
+    return `<section class="hero">
+      <div class="hero-slides">${SLIDES.map((img, i) => `<div class="slide${i ? '' : ' active'}" style="background-image:url('${A(img)}')"></div>`).join('')}</div>
+      <div class="hero-shade"></div>
+      <div class="container hero-content">
+        <span class="pill">${t('ता. जि. नाशिक · स्थापना ११ जून १९६६', 'Nashik · Est. 11 June 1966')}</span>
+        <h1>${t('ग्रामपंचायत गंगावऱ्हे-सावरगाव', 'Gangavarhe-Savargaon Gram Panchayat')}</h1>
+        <p>${t('स्वच्छ, हरित आणि समृद्ध गावाच्या दिशेने — नागरिकांसाठी पारदर्शक आणि डिजिटल ग्रामपंचायत.', 'Towards a clean, green and prosperous village — a transparent, digital Gram Panchayat for its citizens.')}</p>
+        <div class="hero-actions"><a href="/citizen-portal" data-link class="btn btn-saffron">${t('ऑनलाइन सेवा', 'Online Services')}</a><a href="/aboutus" data-link class="btn btn-ghost">${t('गावाची माहिती', 'About the Village')}</a></div>
+        <div class="hero-dots">${SLIDES.map((_, i) => `<button type="button" data-slide="${i}" class="${i ? '' : 'active'}" aria-label="Slide ${i + 1}"></button>`).join('')}</div>
       </div></section>
-    <section class="block" style="padding-top:0"><h2 class="title">${t('ग्रामपंचायत तर्फे राबवण्यात येणारे उपक्रम', 'Works by the Gram Panchayat')}<small>${t('ग्रामपंचायत अंतर्गत विविध योजनांद्वारे विकास कार्य', 'Development work under various schemes')}</small></h2>
-      <div class="grid g3">${WORKS.map(([img, h, p]) => `<div class="card pic"><img src="${A(img)}" alt="${esc(h)}" loading="lazy"><div class="body"><h3>${h}</h3><p>${p}</p></div></div>`).join('')}</div></section>
-    ${contactSection()}`);
+    <div class="ticker"><div class="container ticker-in">
+      <span class="ticker-label">${t('ताज्या घडामोडी', 'Latest News')}</span>
+      <div class="ticker-track"><div class="ticker-move">${news}${news}</div></div></div></div>
 
-  function serviceCards() {
+    <section class="section"><div class="container">
+      ${head(t('ग्रामपंचायत पदाधिकारी', 'Gram Panchayat Office Bearers'), t('गावाचे नेतृत्व व प्रशासन', 'Leadership and administration of the village'))}
+      ${leadersHtml(OFFICIALS)}${more('/admin-committee')}</div></section>
+
+    <section class="section stats-band"><div class="container">
+      ${head(t('दृष्टीक्षेपात गंगावऱ्हे-सावरगाव', 'Gangavarhe-Savargaon at a glance'), t('गावाची महत्त्वाची आकडेवारी', 'Key figures of the village'))}
+      <div class="stats">${[['5,735', 'एकूण लोकसंख्या', 'Total population', '👥'], ['4,332', 'निवडणूक लोकसंख्या', 'Voters', '🗳️'], ['1,403', 'अनुसूचित लोकसंख्या', 'Scheduled population', '🤝'], ['२', 'गावे — गंगावऱ्हे व सावरगाव', 'Villages — Gangavarhe & Savargaon', '🏡']]
+        .map(([n, m, e, i]) => `<div class="stat"><div class="stat-ic">${i}</div><b>${n}</b><span>${t(m, e)}</span></div>`).join('')}</div></div></section>
+
+    <section class="section"><div class="container">
+      ${head(t('ग्रामपंचायतीची माहिती एका क्लिकवर', 'Gram Panchayat information in one click'), t('आपल्याला हवी असलेली माहिती निवडा', 'Choose the information you need'))}
+      <div class="explore">${TABS.filter(x => x[3]).map(([h, m, e, i, dm, de]) =>
+        `<a href="${h}" data-link class="explore-card"><span class="em">${i}</span><h3>${t(m, e)}</h3><p>${t(dm, de)}</p><span class="go">→</span></a>`).join('')}
+        <a href="/contact" data-link class="explore-card"><span class="em">📞</span><h3>${t('संपर्क', 'Contact')}</h3><p>${t('पत्ता, फोन व संदेश', 'Address, phone & messages')}</p><span class="go">→</span></a></div></div></section>
+
+    <section class="section alt"><div class="container">
+      ${head(t('ग्रामपंचायत तर्फे राबवण्यात येणारे उपक्रम', 'Works by the Gram Panchayat'), t('गावाच्या विकासासाठी सुविधा व उपक्रम', 'Facilities and works for village development'))}
+      ${worksHtml(WORKS.slice(0, 3))}${more('/activity')}</div></section>
+
+    <section class="section"><div class="container">
+      ${head(t('फोटो गॅलरी', 'Photo Gallery'), t('गावातील उपक्रम व कार्यक्रम', 'Activities and events in the village'))}
+      ${galleryHtml(GALLERY.slice(0, 6))}${more('/gallery')}</div></section>
+
+    <section class="section alt"><div class="container">
+      ${head(t('ऑनलाइन सेवा', 'Online Services'), t('ऑनलाइन अर्ज करा, स्थिती तपासा आणि प्रमाणपत्र पडताळा', 'Apply online, track status and verify certificates'))}
+      ${serviceCards(4)}${more('/citizen-portal')}</div></section>`;
+  };
+
+  function serviceCards(limit) {
     const items = [
       ['/marriage-certificate', '💍', 'विवाह नोंदणी प्रमाणपत्र', 'Marriage Certificate', 'ऑनलाइन अर्ज करा, QR सह प्रमाणपत्र', 'Apply online, certificate with QR', 1],
       ['/birth-certificate', '📄', 'जन्म प्रमाणपत्र', 'Birth Certificate', 'जन्म नोंदणी आणि प्रमाणपत्र', 'Birth registration & certificate'],
       ['/death-certificate', '🕊️', 'मृत्यू प्रमाणपत्र', 'Death Certificate', 'ऑनलाइन उपलब्ध', 'Available online'],
       ['/residence-certificate', '🏠', 'रहिवासी प्रमाणपत्र', 'Residence Certificate', 'ऑनलाइन उपलब्ध', 'Available online'],
-      ['/marriagecertificate', '✅', 'प्रमाणपत्र पडताळणी', 'Verify Certificate', 'विवाह प्रमाणपत्र खरे आहे का ते तपासा', 'Check a marriage certificate is genuine'],
       ['/track', '🔎', 'अर्ज स्थिती', 'Track Application', 'टोकन नंबरने स्थिती पहा', 'Check status with your token'],
+      ['/marriagecertificate', '✅', 'प्रमाणपत्र पडताळणी', 'Verify Certificate', 'विवाह प्रमाणपत्र खरे आहे का ते तपासा', 'Check a marriage certificate is genuine'],
       ['/grievance', '⚠️', 'तक्रार नोंदणी', 'Grievance', 'ऑनलाइन तक्रार नोंदवा', 'Register a complaint online'],
       ['/schemes', '📋', 'शासकीय योजना', 'Schemes', 'योजनांची माहिती', 'Government schemes']
     ];
-    return `<div class="grid g4">${items.map(([h, i, m, e, pm, pe, hl]) =>
-      `<a href="${h}" data-link class="card svc${hl ? ' hl' : ''}"><span class="ic">${i}</span><h3>${t(m, e)}</h3><p>${t(pm, pe)}</p><span class="go">${t('पुढे जा →', 'Open →')}</span></a>`).join('')}</div>`;
+    return `<div class="services">${items.slice(0, limit || items.length).map(([h, i, m, e, pm, pe, hl]) =>
+      `<a href="${h}" data-link class="service${hl ? ' hl' : ''}"><span class="em">${i}</span><h3>${t(m, e)}</h3><p>${t(pm, pe)}</p><span class="go">${t('पुढे जा →', 'Open →')}</span></a>`).join('')}</div>`;
   }
 
   function contactSection() {
-    return `<section class="block" style="padding-top:0" id="contact"><h2 class="title">${t('संपर्क करा', 'Contact Us')}<small>${t('कार्यालयास भेट द्या किंवा खाली दिलेल्या माहितीद्वारे संपर्क करा.', 'Visit the office or reach us using the details below.')}</small></h2>
+    return `<section class="block" id="contact"><h2 class="title">${t('संपर्क करा', 'Contact Us')}<small>${t('कार्यालयास भेट द्या किंवा खाली दिलेल्या माहितीद्वारे संपर्क करा.', 'Visit the office or reach us using the details below.')}</small></h2>
       <div class="grid g2">
         <div class="card">
           <p>📞 <b>${t('फोन', 'Phone')}:</b> <a href="tel:02346243535">(02346) 243535</a></p>
@@ -184,6 +263,7 @@
           <p>📍 <b>${t('पत्ता', 'Address')}:</b> ग्रामपंचायत गंगावऱ्हे-सावरगाव, ता. जि. नाशिक — 422 222</p>
           <p>🕐 <b>${t('कार्यालय वेळ', 'Office hours')}:</b> ${t('सोम–शनि, सकाळी 10 – सायं 5', 'Mon–Sat, 10 AM – 5 PM')}</p>
           <a class="btn" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=Gangavarhe+Gram+Panchayat+Nashik">🗺️ ${t('Google Maps मध्ये उघडा', 'Open in Google Maps')}</a>
+          <a class="btn" href="/grievance" data-link>⚠️ ${t('तक्रार नोंदवा', 'Register a grievance')}</a>
         </div>
         <form class="card form" id="contactForm" novalidate>
           <div style="grid-column:1/-1"><b>${t('संदेश पाठवा', 'Send a Message')}</b><div class="hint">${t('आम्ही १–२ कामकाजाच्या दिवसांत उत्तर देऊ', "We'll respond within 1–2 working days")}</div></div>
@@ -211,18 +291,29 @@
     };
   }
 
+  pages['/contact'] = () => page(t('संपर्क', 'Contact'), t('कार्यालयास भेट द्या किंवा संदेश पाठवा', 'Visit the office or send us a message'), contactSection());
+
   pages['/admin-committee'] = () => {
     const counts = { all: COMMITTEE.length, senior: 2, elected: COMMITTEE.filter(c => c[0] === 'senior' || c[0] === 'member').length };
     const groups = [['senior', 'वरिष्ठ नेतृत्व', 'Senior Leadership'], ['officer', 'अधिकारी', 'Officers'], ['member', 'सदस्य', 'Members'], ['staff', 'कर्मचारी', 'Staff']];
-    return page(t('प्रशासन समिती', 'Administrative Committee'), t('ग्रामपंचायत कार्यकारी मंडळ — नेतृत्व व प्रशासन', 'Gram Panchayat executive body — leadership and administration'), `
-      <section class="block"><div class="grid g3" style="margin-bottom:22px">
+    return page(t('प्रशासन', 'Administration'), t('ग्रामपंचायत कार्यकारी मंडळ — नेतृत्व व प्रशासन', 'Gram Panchayat executive body — leadership and administration'), `
+      <section class="block">${head(t('ग्रामपंचायत पदाधिकारी', 'Office Bearers'))}${leadersHtml(OFFICIALS)}</section>
+      <section class="block" style="padding-top:0">${head(t('माननीय मंत्री', 'Hon. Ministers'))}
+        <div class="leaders four">${MINISTERS.map(([img, n, r]) => `<div class="leader"><div class="leader-photo"><img src="${A(img)}" alt="${esc(n)}" loading="lazy"></div><div class="leader-body"><h3>${n}</h3><span>${r}</span></div></div>`).join('')}</div></section>
+      <section class="block" style="padding-top:0">${head(t('प्रशासन समिती', 'Administrative Committee'))}<div class="grid g3" style="margin-bottom:22px">
         <div class="card stat"><b>${counts.all}</b><span>${t('एकूण सदस्य', 'Total members')}</span></div>
         <div class="card stat"><b>${counts.senior}</b><span>${t('वरिष्ठ नेतृत्व', 'Senior leadership')}</span></div>
         <div class="card stat"><b>${counts.elected}</b><span>${t('निवडून आलेले', 'Elected')}</span></div></div>
       <div class="chips" id="cchips">${[['all', 'सर्व', 'All'], ...groups].map(([k, m, e], i) => `<button data-g="${k}" class="${i ? '' : 'on'}">${t(m, e)}</button>`).join('')}</div>
       ${groups.map(([k, m, e]) => `<div data-group="${k}"><h3 style="color:var(--navy)">${t(m, e)}</h3><div class="grid g4" style="margin-bottom:22px">${COMMITTEE.filter(c => c[0] === k)
-        .map(([, n, r, ini]) => `<div class="card person"><div class="avatar">${ini}</div><h3>${n}</h3><p>${r}</p></div>`).join('')}</div></div>`).join('')}
-      </section>`);
+        .map(([, n, r, ini]) => `<div class="card member"><div class="avatar">${ini}</div><h3>${n}</h3><p>${r}</p></div>`).join('')}</div></div>`).join('')}
+      </section>
+      <section class="block" style="padding-top:0">${head(t('आमची यशोगाथा', 'Our Success Story'))}
+      <div class="grid g2">
+        <div class="card"><h3 style="margin-top:0;color:var(--navy)">आदर्श ग्रामसेवक पुरस्कार सन २०२३ - २०२४ सेवा विशेष कामगिरी</h3>
+          ${YASHOGATHA}</div>
+        <div class="grid" style="grid-template-columns:1fr 1fr;gap:12px"><img src="${A('yashogatha.webp')}" alt="" loading="lazy" class="rounded-img"><img src="${A('yashogatha1.webp')}" alt="" loading="lazy" class="rounded-img"></div>
+      </div></section>`);
   };
   function bindCommittee() {
     $$('#cchips button').forEach(b => b.onclick = () => {
@@ -231,8 +322,8 @@
     });
   }
 
-  pages['/smart-village'] = () => hero(t('स्मार्ट व्हिलेज गंगावऱ्हे-सावरगाव', 'Smart Village Gangavarhe-Savargaon'),
-    t('डिजिटल तंत्रज्ञानाने सुसज्ज गाव — ई-सेवा, पारदर्शकता, नागरिक सहभाग आणि टिकाऊ विकास', 'A digitally enabled village — e-services, transparency, participation and sustainable growth'), 'DIGITAL VILLAGE INITIATIVE', true) + sheet(`
+  pages['/smart-village'] = () => page(t('स्मार्ट व्हिलेज गंगावऱ्हे-सावरगाव', 'Smart Village Gangavarhe-Savargaon'),
+    t('डिजिटल तंत्रज्ञानाने सुसज्ज गाव — ई-सेवा, पारदर्शकता, नागरिक सहभाग आणि टिकाऊ विकास', 'A digitally enabled village — e-services, transparency, participation and sustainable growth'), `
     <section class="block"><div class="grid g3" style="margin-bottom:26px">
       <div class="card stat"><b>5</b><span>${t('मूलभूत आधारस्तंभ', 'Core pillars')}</span></div>
       <div class="card stat"><b>100%</b><span>${t('डिजिटल सेवा', 'Digital services')}</span></div>
@@ -240,7 +331,7 @@
     <h2 class="title">${t('आमचा स्मार्ट प्रवास', 'Our Smart Journey')}<small>${t('डिजिटल ग्रामपंचायत मार्गदर्शक तत्त्वे आणि ५ मूलभूत आधारस्तंभ', 'Digital Gram Panchayat guidelines and 5 core pillars')}</small></h2>
     <div class="grid g3">${PILLARS.map(([i, h, p]) => `<div class="card"><div style="font-size:34px">${i}</div><h3 style="margin:6px 0">${h}</h3><p style="margin:0;color:var(--muted)">${p}</p></div>`).join('')}</div></section>`);
 
-  pages['/citizen-portal'] = () => page(t('नागरिक सेवा केंद्र', 'Citizen Service Facility Center'),
+  pages['/citizen-portal'] = () => page(t('सेवा', 'Services'),
     t('सरकारी योजना, प्रमाणपत्रे आणि डिजिटल सेवा एकाच ठिकाणी — जलद, सोपे, पारदर्शक.', 'Government schemes, certificates and digital services in one place — fast, simple, transparent.'), `
     <section class="block"><h2 class="title">${t('ग्रामपंचायत प्रमाणपत्रे', 'Gram Panchayat Certificates')}</h2>${serviceCards()}</section>
     <section class="block" style="padding-top:0"><h2 class="title">${t('CSC सेवा', 'CSC Services')}</h2>
@@ -268,8 +359,9 @@
     <tbody>${RTI.map((r, i) => `<tr><td>${i + 1}</td><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td><td>${r[4]}</td></tr>`).join('')}</tbody></table></div>
     <p class="notice" style="margin-top:18px">${t('माहितीच्या अधिकाराखाली अर्ज करण्यासाठी ग्रामपंचायत कार्यालयात जन माहिती अधिकाऱ्याशी संपर्क साधा.', 'To file an RTI application, contact the Public Information Officer at the Gram Panchayat office.')}</p></section>`);
 
-  pages['/activity'] = () => page(t('उपक्रम व कार्यक्रम', 'Activities & Events'), t('ग्रामपंचायतीचे उपक्रम — गंगावऱ्हे-सावरगाव', 'Gram Panchayat activities — Gangavarhe-Savargaon'), `
-    <section class="block"><div class="grid" style="gap:22px">${ACTIVITIES.map(([img, tag, h, p, img2]) => `<div class="card" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:18px;align-items:center">
+  pages['/activity'] = () => page(t('उपक्रम', 'Initiatives'), t('ग्रामपंचायतीचे विकास उपक्रम व कार्यक्रम', 'Development works and events of the Gram Panchayat'), `
+    <section class="block">${head(t('ग्रामपंचायत तर्फे राबवण्यात येणारे उपक्रम', 'Works by the Gram Panchayat'), t('विविध योजनांद्वारे गावात झालेली विकास कामे', 'Development works carried out through various schemes'))}${worksHtml(WORKS)}</section>
+    <section class="block" style="padding-top:0">${head(t('कार्यक्रम', 'Events'))}<div class="grid" style="gap:22px">${ACTIVITIES.map(([img, tag, h, p, img2]) => `<div class="card" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:18px;align-items:center">
       <div class="grid" style="grid-template-columns:${img2 ? '1fr 1fr' : '1fr'};gap:10px"><img src="${A(img)}" alt="" loading="lazy" style="border-radius:10px;width:100%;aspect-ratio:4/3;object-fit:cover">${img2 ? `<img src="${A(img2)}" alt="" loading="lazy" style="border-radius:10px;width:100%;aspect-ratio:4/3;object-fit:cover">` : ''}</div>
       <div><span class="badge b-submitted">${tag}</span><h3 style="margin:8px 0">${h}</h3><p style="margin:0;color:#334155">${p}</p></div></div>`).join('')}</div></section>`);
 
@@ -277,7 +369,7 @@
     const pop = (name, total, m, f, rows, fam) => `<div class="card"><h3 style="margin-top:0;color:var(--navy)">${name} <small style="color:var(--muted);font-weight:400">— ${t('एकूण', 'Total')}: ${total}</small></h3>
       <div class="grid g3" style="gap:10px;margin-bottom:10px"><div class="stat"><b style="font-size:22px">${m}</b><span>${t('पुरुष', 'Male')}</span></div><div class="stat"><b style="font-size:22px">${f}</b><span>${t('स्त्री', 'Female')}</span></div><div class="stat"><b style="font-size:22px">${fam}</b><span>${t('कुटुंब संख्या', 'Households')}</span></div></div>
       <table style="min-width:0"><thead><tr><th></th><th>${t('एकूण', 'Total')}</th><th>${t('पुरुष / स्त्री', 'M / F')}</th></tr></thead><tbody>${rows.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('')}</tbody></table></div>`;
-    return page('ग्रामपंचायत गंगावऱ्हे - सावरगाव', t('नाशिक तालुका · स्थापना ११ जून १९६६', 'Nashik Taluka · Established 11 June 1966'), `
+    return page(t('गावाविषयी', 'About the Village'), t('गंगावऱ्हे-सावरगाव · नाशिक तालुका · स्थापना ११ जून १९६६', 'Gangavarhe-Savargaon · Nashik Taluka · Established 11 June 1966'), `
       <section class="block"><h2 class="title">${t('लोकसंख्या माहिती (२०११)', 'Population (Census 2011)')}</h2><div class="grid g2">
         ${pop('गंगावऱ्हे', '१३८१', '७५०', '६३१', [['SC', '१६७', '८७ / ८०'], ['ST', '९५०', '५१४ / ४३६'], ['इतर', '२६४', '१४९ / ११५']], '२३२')}
         ${pop('सावरगाव', '७२२', '३८२', '३४०', [['SC', '१५', '०८ / ०७'], ['ST', '६९५', '३६८ / ३२७'], ['इतर', '१२', '०६ / ०६']], '११५')}</div></section>
@@ -286,13 +378,24 @@
         <p>गंगावऱ्हे हि ग्रामपंचायत गंगावऱ्हे व सावरगाव या दोन गावांची मिळून ग्रामपंचायत असून दि. ११/०६/१९६६ रोजी स्थापन झालेली आहे. ग्रुप ग्रामपंचायत गंगावऱ्हे-सावरगाव ग्रामपंचायत मध्ये ०३ वार्ड असून सदस्य संख्या १० आहे.</p>
         <p>गावाचा मुख्य व्यवसाय शेती व मासेमारी असून मुख्य पिक भात व बाजीपला आहे. गावामध्ये द्राक्षापासून वाईन तयार करण्यासाठी वाईनरी असून तेथे देश विदेशातील पर्यटक भेट देत असतात.</p>
         <p style="margin-bottom:0">गंगावऱ्हे व सावरगाव या गावांसाठी प्राथमिक आरोग्य केंद्र धोंडेगाव येथे ०४ कि.मी. व आरोग्य उपकेंद्र गोवर्धन येथे ०६ कि.मी. अंतरावर आहे.</p></div></section>
-      <section class="block" style="padding-top:0"><h2 class="title">${t('शैक्षणिक माहिती', 'Education')}</h2><div class="grid g3">
+      <section class="block" style="padding-top:0"><h2 class="title">${t('स्मार्ट व्हिलेज — ५ मूलभूत आधारस्तंभ', 'Smart Village — 5 core pillars')}</h2>
+        <div class="grid g3">${PILLARS.map(([i, h, p]) => `<div class="card"><div style="font-size:34px">${i}</div><h3 style="margin:6px 0">${h}</h3><p style="margin:0;color:var(--muted)">${p}</p></div>`).join('')}</div></section>`);
+  };
+
+  pages['/education'] = () => page(t('शिक्षण', 'Education'), t('गावातील शाळा व अंगणवाडी', 'Schools and anganwadis in the village'), `
+      <section class="block"><div class="grid g3">
         ${[['gangavarhe-school1.webp', 'माध्यमिक शाळा', 'सर्वज्ञ माध्यमिक विद्यालय', [['शाळा', '०१'], ['शिक्षक', '०३'], ['विद्यार्थी', '१३३']]],
            ['gangavarhe-school2.webp', 'प्राथमिक शाळा', 'जिल्हा परिषद प्राथमिक शाळा', [['शाळा', '०२'], ['शिक्षक', '१२'], ['विद्यार्थी', '३३९']]],
            ['gangavarhe-anganwadi.webp', 'अंगणवाडी', 'एकात्मिक बाल विकास केंद्र', [['एकूण केंद्रे', '०२'], ['लाभार्थी', '१५४']]]]
           .map(([img, h, s, kv]) => `<div class="card pic"><img src="${A(img)}" alt="${h}" loading="lazy"><div class="body"><h3>${h}</h3><p>${s}</p><p style="margin-top:6px;color:var(--ink)">${kv.map(([k, v]) => `${k}: <b>${v}</b>`).join(' · ')}</p></div></div>`).join('')}
-      </div></section>`);
-  };
+      </div></section>
+      <section class="block" style="padding-top:0"><div class="grid g3">
+        ${[['🏫', '०३', 'शाळा', 'Schools'], ['👩‍🏫', '१५', 'शिक्षक', 'Teachers'], ['🧒', '४७२', 'विद्यार्थी', 'Students']]
+          .map(([i, n, m, e]) => `<div class="stat"><div class="stat-ic">${i}</div><b>${n}</b><span>${t(m, e)}</span></div>`).join('')}</div></section>`);
+
+  // ---------- gallery ----------
+  pages['/gallery'] = () => page(t('फोटो गॅलरी', 'Photo Gallery'), t('गावातील उपक्रम, विकास कामे व कार्यक्रम', 'Activities, development works and events in the village'), `
+    <section class="block">${galleryHtml(GALLERY)}</section>`);
 
   // ---------- certificate info pages ----------
   function certInfo(type) {
@@ -608,34 +711,84 @@
   pages['/404'] = () => page(t('पान सापडले नाही', 'Page not found'), '', `<section class="block" style="text-align:center"><p>${t('हे पान अस्तित्वात नाही.', 'This page does not exist.')}</p><a class="btn primary" href="/" data-link>${t('मुख्यपृष्ठ', 'Home')}</a></section>`);
 
   // ======================= ROUTER =======================
-  const ALIASES = { '/home': '/', '/marriage-certificate': '/marriage-certificate', '/contact': '/' };
+  const ALIASES = { '/home': '/' };
   const BINDERS = {
-    '/': bindContact, '/admin-committee': bindCommittee, '/citizen-portal': bindCsc, '/schemes': bindSchemes,
+    '/contact': bindContact, '/admin-committee': bindCommittee, '/citizen-portal': bindCsc, '/schemes': bindSchemes,
     '/grievance': bindGrievance, '/track': bindTrack, '/marriagecertificate': bindVerify
   };
   const TITLES = { '/marriagecertificate': 'विवाह प्रमाणपत्र पडताळणी | Marriage Certificate Verification' };
 
+  // Navigation tabs + footer links, rebuilt on language change.
+  function drawNav() {
+    $('#navMenu').innerHTML = TABS.map(([h, m, e]) => `<li><a href="${h}" data-link>${esc(t(m, e))}</a></li>`).join('');
+    $('#footLinks').innerHTML = [...TABS, ['/contact', 'संपर्क', 'Contact']].map(([h, m, e]) => `<li><a href="${h}" data-link>${esc(t(m, e))}</a></li>`).join('');
+  }
+  function closeMenu() { $('#navMenu').classList.remove('open'); $('#navToggle').setAttribute('aria-expanded', 'false'); }
+  $('#navToggle').onclick = () => { const o = $('#navMenu').classList.toggle('open'); $('#navToggle').setAttribute('aria-expanded', String(o)); };
+
+  // Home slider
+  let slideTimer = null;
+  function bindHome() {
+    const slides = $$('.hero-slides .slide'), dots = $$('.hero-dots button');
+    if (!slides.length) return;
+    let i = 0;
+    const show = n => { i = (n + slides.length) % slides.length; slides.forEach((s, k) => s.classList.toggle('active', k === i)); dots.forEach((d, k) => d.classList.toggle('active', k === i)); };
+    const start = () => { clearInterval(slideTimer); slideTimer = setInterval(() => show(i + 1), 5000); };
+    dots.forEach((d, k) => d.onclick = () => { show(k); start(); });
+    start();
+  }
+
+  // Gallery lightbox (works on any page that has .gallery buttons)
+  let lbList = [], lbI = 0;
+  const lb = $('#lightbox');
+  function lbShow(n) {
+    lbI = (n + lbList.length) % lbList.length;
+    const b = lbList[lbI], img = b.querySelector('img');
+    lb.querySelector('img').src = img.src; lb.querySelector('img').alt = img.alt;
+    lb.querySelector('figcaption').textContent = img.alt;
+  }
+  document.addEventListener('click', e => {
+    const b = e.target.closest('.gallery button'); if (!b) return;
+    lbList = $$('.gallery button'); lb.hidden = false; lbShow(lbList.indexOf(b)); lb.querySelector('.lb-close').focus();
+  });
+  lb.querySelector('.lb-close').onclick = () => { lb.hidden = true; };
+  lb.querySelector('.lb-prev').onclick = () => lbShow(lbI - 1);
+  lb.querySelector('.lb-next').onclick = () => lbShow(lbI + 1);
+  lb.addEventListener('click', e => { if (e.target === lb) lb.hidden = true; });
+  document.addEventListener('keydown', e => {
+    if (lb.hidden) return;
+    if (e.key === 'Escape') lb.hidden = true; else if (e.key === 'ArrowLeft') lbShow(lbI - 1); else if (e.key === 'ArrowRight') lbShow(lbI + 1);
+  });
+
+  // Back to top
+  const toTop = $('#toTop');
+  window.addEventListener('scroll', () => toTop.classList.toggle('show', window.scrollY > 500), { passive: true });
+  toTop.onclick = () => window.scrollTo({ top: 0, behavior: 'smooth' });
+
   function render() {
     let p = location.pathname.replace(/\/+$/, '') || '/';
     p = ALIASES[p] || p;
+    curPath = p;
+    clearInterval(slideTimer);
     const fn = pages[p] || pages['/404'];
     $('#app').innerHTML = fn();
     const params = new URLSearchParams(location.search);
     const m = p.match(/^\/(birth|death|residence|marriage)-apply$/);
     if (m) bindApply(m[1]);
+    if (p === '/') bindHome();
     if (BINDERS[p]) BINDERS[p](params);
-    if (location.pathname === '/contact') setTimeout(() => $('#contact') && $('#contact').scrollIntoView(), 50);
-    document.title = TITLES[p] || 'ग्रामपंचायत गंगावऱ्हे-सावरगाव | Gangavarhe-Savargaon Gram Panchayat';
-    // highlight nav
-    $$('.nav .links > a[data-link]').forEach(a => a.classList.toggle('active', a.getAttribute('href') === p));
-    const inPortal = /certificate|apply|citizen|schemes|track/.test(p);
-    $('#dd').classList.toggle('active', inPortal);
-    $('#nav').classList.remove('open'); $('#dd').classList.remove('open');
+    const tab = TABS.find(x => x[0] === tabOf(p));
+    document.title = TITLES[p] || (tab && tab[0] !== '/' ? t(tab[1], tab[2]) + ' | ' : '') + 'ग्रामपंचायत गंगावऱ्हे-सावरगाव | Gangavarhe-Savargaon Gram Panchayat';
+    const active = tabOf(p);
+    $$('#navMenu a').forEach(a => { const on = a.getAttribute('href') === active; a.classList.toggle('active', on); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+    $('#navCta').classList.toggle('current', p === '/contact');
+    closeMenu(); lb.hidden = true;
   }
   function applyLang() {
     document.documentElement.lang = lang === 'en' ? 'en' : 'mr';
     $$('[data-t]').forEach(el => { const [mr, en] = el.dataset.t.split('|'); el.textContent = lang === 'en' ? en : mr; });
-    $$('[data-lang]').forEach(b => b.classList.toggle('on', b.dataset.lang === lang));
+    $$('[data-lang]').forEach(b => b.classList.toggle('active', b.dataset.lang === lang));
+    drawNav();
   }
   document.addEventListener('click', e => {
     const a = e.target.closest('a[data-link]');
@@ -647,9 +800,6 @@
     render(); window.scrollTo(0, 0);
   });
   window.addEventListener('popstate', render);
-  $('#burger').onclick = () => $('#nav').classList.toggle('open');
-  $('#dd > button').onclick = e => { e.stopPropagation(); $('#dd').classList.toggle('open'); };
-  document.addEventListener('click', e => { if (!e.target.closest('#dd')) $('#dd').classList.remove('open'); });
   $$('[data-lang]').forEach(b => b.onclick = () => { lang = b.dataset.lang; store.set('lang', lang); applyLang(); render(); });
   $('#yr').textContent = new Date().getFullYear();
   applyLang(); render();

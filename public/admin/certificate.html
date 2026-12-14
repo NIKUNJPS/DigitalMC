@@ -29,6 +29,15 @@
 
   main{display:grid;grid-template-columns:minmax(340px,460px) 1fr;gap:16px;padding:16px;align-items:start}
   @media (max-width:960px){main{grid-template-columns:1fr}}
+  @media (max-width:700px){
+    header{padding:8px 10px;gap:6px}
+    header h1{flex-basis:calc(100% - 110px);min-width:0;font-size:15px}
+    header .btn{padding:7px 8px;font-size:12.5px;flex:1 1 calc(33% - 6px);text-align:center}
+    main{padding:10px;gap:10px}
+    .fields{grid-template-columns:1fr}
+    .preview-wrap{padding:8px;overflow:hidden}
+    .stbar{padding:8px 10px}
+  }
 
   .panel{background:var(--card);border:1px solid var(--line);border-radius:8px}
   .form{max-height:calc(100vh - 90px);overflow:auto}
@@ -103,6 +112,7 @@
     @page{size:A4;margin:0}
     body{background:#fff}
     header,.form,.toast,dialog,.no-print,.stbar{display:none!important}
+    .cert{zoom:1!important}
     main{display:block;padding:0}
     .panel{border:0;border-radius:0}
     .preview-wrap{padding:0;overflow:visible}
@@ -625,7 +635,9 @@
   // ---- account ----
   function openAccount(forced){
     $('#aUser').value = $('#who').textContent; $('#aPass').value = $('#aPass2').value = $('#aCur').value = ''; $('#acctErr').textContent = '';
-    $('#acctNote').textContent = forced ? 'सुरक्षेसाठी डिफॉल्ट लॉगिन बदला / Please change the default login for security.' : '';
+    $('#acctNote').textContent = !forced ? '' : $('#who').textContent === 'Admin'
+      ? 'सुरक्षेसाठी डिफॉल्ट लॉगिन (Admin / Admin@123) बदला / Please change the default login for security.'
+      : 'हा तात्पुरता पासवर्ड आहे — तुमचा स्वतःचा पासवर्ड ठेवा / This is a temporary password — set your own.';
     $('#acct').showModal();
   }
   $('#btnAccount').onclick = () => openAccount(false);
@@ -647,6 +659,17 @@
   window.addEventListener('beforeunload', e => { if(isDirty()){ e.preventDefault(); e.returnValue = ''; } });
 
   let tt; function toast(m){ const t = $('#toast'); t.textContent = m; t.classList.add('show'); clearTimeout(tt); tt = setTimeout(()=>t.classList.remove('show'), 3000); }
+
+  // ---- fit the A4 preview to small screens ----
+  function fitPreview(){
+    const wrap = $('.preview-wrap'), cert = $('#cert');
+    cert.style.zoom = '';
+    const avail = wrap.clientWidth - 16, w = cert.offsetWidth;
+    if(w > avail && avail > 0) cert.style.zoom = String(Math.max(.3, avail / w));
+  }
+  window.addEventListener('resize', fitPreview);
+  window.addEventListener('beforeprint', () => { $('#cert').style.zoom = ''; });
+  window.addEventListener('afterprint', fitPreview);
 
   // ---- start ----
   (async () => {
@@ -671,6 +694,7 @@
       if(!data.gpVillageMr){ $('#form').prepend(box); box.open = true; $('[data-k="gpVillageMr"]').focus(); }
       else box.open = false;
 
+      fitPreview();
       if(me.mustChange) openAccount(true);
     }catch(e){ toast(e.message); }
   })();

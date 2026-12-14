@@ -221,6 +221,28 @@ async function migrate() {
   await pool.query(`UPDATE users SET role = 'admin' WHERE id = (SELECT min(id) FROM users)
                      AND NOT EXISTS (SELECT 1 FROM users WHERE role = 'admin')`);
   await pool.query(`DELETE FROM email_otps WHERE created_at < now() - interval '2 days'`);
+  await setDemoLogin();
+}
+
+// Demo login requested for a presentation: admin / admin@123, applied ONCE (a settings flag
+// records it), so a password changed afterwards in the Account page is kept.
+// Set DEMO_LOGIN=off on the server to skip it.
+const DEMO_USER = 'admin', DEMO_PASS = 'admin@123', DEMO_FLAG = 'demo_login_v1';
+async function setDemoLogin() {
+  if (String(process.env.DEMO_LOGIN || '').toLowerCase() === 'off') return;
+  const done = await pool.query('SELECT 1 FROM settings WHERE key = $1', [DEMO_FLAG]);
+  if (done.rows.length) return;
+  const hash = await bcrypt.hash(DEMO_PASS, 10);
+  // Logins match usernames case-insensitively, so reuse an existing "Admin" account instead of adding a twin.
+  const { rows } = await pool.query('SELECT id FROM users WHERE lower(username) = $1 ORDER BY id LIMIT 1', [DEMO_USER]);
+  if (rows[0]) {
+    await pool.query(`UPDATE users SET username = $1, password_hash = $2, must_change = FALSE, role = 'admin', updated_at = now() WHERE id = $3`,
+      [DEMO_USER, hash, rows[0].id]);
+  } else {
+    await pool.query(`INSERT INTO users (username, password_hash, must_change, role) VALUES ($1, $2, FALSE, 'admin')`, [DEMO_USER, hash]);
+  }
+  await pool.query(`INSERT INTO settings (key, value) VALUES ($1, 'true'::jsonb) ON CONFLICT (key) DO NOTHING`, [DEMO_FLAG]);
+  console.log(`Demo login set: ${DEMO_USER} / ${DEMO_PASS} (change it after the demo).`);
 }
 
 async function logEvent(db, entity, entityId, action, { status = null, note = null, isPublic = true, actor = null } = {}) {

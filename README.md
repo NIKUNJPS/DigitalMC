@@ -80,6 +80,12 @@ use Brevo on port `2525` or a paid instance.
 
 Prices change; check neon.tech/pricing, render.com/pricing and brevo.com/pricing before deciding.
 
+## Demo login
+
+On the first start after this version is deployed, the server sets the admin login to
+**`admin` / `admin@123`** (once only; it reuses the existing `Admin` account). Change the password
+in Admin → Account after the demo. To skip this, set `DEMO_LOGIN=off` in Render before deploying.
+
 ## Forgot the admin login?
 
 Run `DELETE FROM users;` in Neon and restart the service — the default `Admin` / `Admin@123` comes back.
